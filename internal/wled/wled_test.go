@@ -28,14 +28,29 @@ func TestEndpoint(t *testing.T) {
 		}
 	}
 
-	for _, bad := range []string{
-		"", "wled.example", "https://wled.example", "ftp://wled.example",
-		"http://user:pass@wled.example", "http://wled.example:8080",
-		"http://wled.example/json/state", "http://wled.example/?x=1",
-		"http://wled.example/#top", "http://:80",
-	} {
-		if _, err := Endpoint(bad); !errors.Is(err, ErrAddress) {
-			t.Errorf("Endpoint(%q) err %v, want ErrAddress", bad, err)
+	bad := map[string]Problem{
+		"":                               ProblemScheme,
+		"wled.example":                   ProblemScheme,
+		"https://wled.example":           ProblemScheme,
+		"ftp://wled.example":             ProblemScheme,
+		"http://user:pass@wled.example":  ProblemUser,
+		"http://wled.example:8080":       ProblemPort,
+		"http://wled.example/json/state": ProblemPath,
+		"http://wled.example/?x=1":       ProblemQuery,
+		"http://wled.example/#top":       ProblemQuery,
+		"http://:80":                     ProblemHost,
+		"http://wled example\x7f":        ProblemNotAddress,
+	}
+	for in, want := range bad {
+		_, err := Endpoint(in)
+
+		var refused *AddressError
+		if !errors.Is(err, ErrAddress) || !errors.As(err, &refused) || refused.Problem != want {
+			t.Errorf("Endpoint(%q) err %v, want problem %q", in, err, want)
+		}
+
+		if err != nil && strings.Contains(err.Error(), "example") {
+			t.Errorf("Endpoint(%q) err %q names the address", in, err)
 		}
 	}
 }

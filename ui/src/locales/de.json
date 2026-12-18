@@ -41,5 +41,15 @@
   "overview.noStrip": "Kein Streifen",
   "orphans.note": "Streifen von {n} entfernten Druckern sind noch gespeichert und belegen ihre LEDs.",
   "orphans.remove": "Entfernen",
-  "orphans.removed": "Die Streifen entfernter Drucker sind gelöscht."
+  "orphans.removed": "Die Streifen entfernter Drucker sind gelöscht.",
+  "refused.note": "Controller {n} wird nicht verwendet: {problem} Korrigiere die Option controller_{n} unter Einstellungen → Erweiterungen → MMU Spool Lights. Bis dahin bleiben seine Streifen dunkel; die anderen Controller arbeiten weiter.",
+  "refused.strip": "Dieser Streifen bleibt dunkel: Die Adresse von Controller {n} in den Optionen ist nicht verwendbar.",
+  "refused.option": "Controller {n} (Adresse nicht verwendbar)",
+  "problem.not_address": "Es ist keine Adresse.",
+  "problem.scheme": "Sie muss mit http:// beginnen.",
+  "problem.user": "Sie darf keinen Benutzer und kein Passwort enthalten.",
+  "problem.host": "Sie nennt keinen Host.",
+  "problem.port": "Nur Port 80 ist erlaubt.",
+  "problem.path": "Sie darf keinen Pfad haben.",
+  "problem.query": "Sie darf keine Abfrage und keinen Anker haben."
 }

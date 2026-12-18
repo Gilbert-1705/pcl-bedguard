@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -64,6 +65,53 @@ func TestControllers(t *testing.T) {
 	}
 }
 
+// One unusable address refuses only its own controller; the others work.
+func TestAnUnusableAddressRefusesOnlyItsController(t *testing.T) {
+	s := defaults()
+	s.Controller1 = "http://wled-a.example"
+	s.Controller2 = "https://wled.example"
+	s.Controller3 = "http://wled.example:8443/x"
+	s.Controller4 = "http://user:pass@wled.example"
+	s.Controller5 = "http://wled-b.example"
+
+	got, err := s.Check()
+	if err != nil {
+		t.Fatalf("one bad address failed the whole check: %v", err)
+	}
+
+	for _, n := range []int{1, 5} {
+		if _, ok := got.Endpoint(n); !ok {
+			t.Errorf("controller %d is not usable", n)
+		}
+	}
+
+	for _, n := range []int{2, 3, 4} {
+		if _, ok := got.Endpoint(n); ok {
+			t.Errorf("controller %d with a bad address answers", n)
+		}
+	}
+
+	want := []Refused{
+		{Controller: 2, Problem: wled.ProblemScheme},
+		{Controller: 3, Problem: wled.ProblemPort},
+		{Controller: 4, Problem: wled.ProblemUser},
+	}
+	if r := got.Refused(); !slices.Equal(r, want) {
+		t.Errorf("refused %+v, want %+v", r, want)
+	}
+}
+
+func TestNothingRefusedAnswersAnEmptyList(t *testing.T) {
+	got, err := defaults().Check()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if r := got.Refused(); r == nil || len(r) != 0 {
+		t.Errorf("refused %#v, want an empty list", r)
+	}
+}
+
 func TestMixedWhite(t *testing.T) {
 	s := defaults()
 	s.White = WhiteMixed
@@ -89,9 +137,6 @@ func TestCheckRefuses(t *testing.T) {
 		"bad colour":         func(s *Settings) { s.ActiveColor = "orange" },
 		"refresh too short":  func(s *Settings) { s.Refresh = "1s" },
 		"refresh not a time": func(s *Settings) { s.Refresh = "often" },
-		"https controller":   func(s *Settings) { s.Controller2 = "https://wled.example" },
-		"controller port":    func(s *Settings) { s.Controller3 = "http://wled.example:8080" },
-		"controller user":    func(s *Settings) { s.Controller4 = "http://user:pass@wled.example" },
 	}
 
 	for name, change := range cases {

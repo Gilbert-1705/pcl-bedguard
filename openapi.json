@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "spoolglow",
-    "version": "0.2.2",
+    "version": "0.2.3",
     "description": "The routes of the MMU Spool Lights module. Every path is relative to the mount the host assigns. The host takes view_resource on the module's instance before a GET and operate_resource before any other method. A person sees, assigns and tests only printers they may observe."
   },
   "paths": {
@@ -10,7 +10,7 @@
       "get": {
         "operationId": "read-setup",
         "summary": "The controllers set up and the strips of the printers",
-        "description": "The numbers of the controllers set in the extension's settings (not their addresses), the number of MMU slots, and the strip of every printer the person may observe.",
+        "description": "The numbers of the controllers set in the extension's settings (not their addresses), the controllers whose address is not usable with a short reason code (refused; their strips stay dark, the others keep working), the number of MMU slots, and the strip of every printer the person may observe.",
         "responses": {
           "200": {
             "description": "The setup.",

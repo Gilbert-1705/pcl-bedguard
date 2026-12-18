@@ -46,9 +46,13 @@ func (s *service) controllerSet(n int) bool {
 type setup struct {
 	// Controllers lists the numbers of the controllers set in the options.
 	// Their addresses stay with the operator's settings.
-	Controllers []int           `json:"controllers"`
-	Slots       int             `json:"slots"`
-	Printers    []store.Printer `json:"printers"`
+	Controllers []int `json:"controllers"`
+	// Refused lists the controllers whose address in the options is not
+	// usable, with why. Their strips stay dark until the option is fixed;
+	// the address itself is never sent.
+	Refused  []config.Refused `json:"refused"`
+	Slots    int              `json:"slots"`
+	Printers []store.Printer  `json:"printers"`
 	// Orphans counts the strips of printers that were removed from Prusa
 	// Connect. Nobody can see them, so DELETE /orphans removes them.
 	Orphans int `json:"orphans"`
@@ -270,7 +274,9 @@ func (s *service) save(w http.ResponseWriter, req *http.Request, person string, 
 // setupFor answers the controllers and the strips of the printers person may
 // observe.
 func (s *service) setupFor(ctx context.Context, person string) setup {
-	out := setup{Controllers: []int{}, Slots: store.Slots, Printers: []store.Printer{}}
+	out := setup{
+		Controllers: []int{}, Refused: s.cfg.Refused(), Slots: store.Slots, Printers: []store.Printer{},
+	}
 
 	for n := 1; n <= config.Controllers; n++ {
 		if s.controllerSet(n) {

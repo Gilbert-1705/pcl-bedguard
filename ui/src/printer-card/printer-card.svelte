@@ -12,6 +12,7 @@
     type Printer,
     readPrinters,
     readSetup,
+    refusedOf,
     removeStrip,
     saveStrip,
     type Setup,
@@ -91,6 +92,10 @@
     }
   };
 
+  const refusedHere = $derived(
+    setup && saved ? refusedOf(setup, saved.controller) !== undefined : false,
+  );
+
   const changed = $derived(
     on ? !sameAs(saved, deviceId, draft) : saved !== undefined,
   );
@@ -99,8 +104,14 @@
 <div class="flex flex-col gap-3 text-sm" data-part="spool-lights">
   {#if setup === undefined && !failed}
     <p class="text-muted-foreground">{t('settings.reading')}</p>
-  {:else if setup && setup.controllers.length === 0}
+  {:else if setup && setup.controllers.length === 0 && (setup.refused ?? []).length === 0}
     <p>{t('settings.noController')}</p>
+  {:else if setup && setup.controllers.length === 0 && saved === undefined}
+    {#each setup.refused as r (r.controller)}
+      <p class="text-destructive" data-part="refused">
+        {t('refused.note', { n: r.controller, problem: t(`problem.${r.problem}`) })}
+      </p>
+    {/each}
   {:else if setup && printer === undefined}
     <p class="text-muted-foreground">{t('card.notVisible')}</p>
   {:else if setup && printer}
@@ -118,12 +129,20 @@
         id={deviceId}
         bind:draft
         controllers={setup.controllers}
+        refused={(setup.refused ?? []).map((r) => r.controller)}
         slots={setup.slots}
         {busy}
         saved={!changed && saved !== undefined}
         {testing}
         onTest={(slot) => void test(slot)}
       />
+    {/if}
+
+    {#if on && refusedHere && saved}
+      <p class="text-xs text-destructive" data-part="refused">
+        {t('refused.strip', { n: saved.controller })}
+        {t(`problem.${refusedOf(setup, saved.controller)}`)}
+      </p>
     {/if}
 
     {#if printer.strip && !printer.strip.reachable && printer.strip.error}

@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-18
+
+### Fixed
+- One unusable controller address no longer stops the whole extension. Only that controller is left out: its strips stay dark, the other controllers keep working, and saving strips on them still works. Before, a single typo in `controller_1` … `controller_8` kept the extension from starting at all.
+
+### Added
+- `GET /setup` lists such controllers under `refused`, with a short reason (for example `scheme` or `port`) and never the address. The settings page and the printer card show what is wrong and which option to fix; a strip on such a controller says why it stays dark.
+- The extension logs one warning per unusable controller at start, with the option name and the reason, not the address.
+
 ## [0.2.2] - 2026-12-18
 
 The first stable release. No new features; it updates the toolchain and build tools behind 0.2.1, which Prusa approved in the beta channel.
