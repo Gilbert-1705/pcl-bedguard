@@ -4,7 +4,7 @@
 
 Eine Erweiterung für [Prusa Connect Local](https://github.com/prusa3d/prusa-connect), den selbst betriebenen Prusa-Connect-Server. Sie zeigt an, von welcher Spule die MMU3 gerade druckt: Ein LED-Streifen vor den Spulen leuchtet am aktiven Slot farbig, an den übrigen Slots weiß und wird grün, wenn ein Druck fertig ist. Den Streifen steuert ein [WLED](https://kno.wled.ge/)-Controller (zum Beispiel ein ESP32). Das Repository heißt `pcl-spoolglow`.
 
-Stand: **0.2.2, die erste stabile Version**. Gebaut gegen Prusa Connect Local **v0.1.0-beta.3**. Getestet an einem CORE One mit MMU3 und einem WLED-Controller.
+Stand: **0.2.3**. Gebaut gegen Prusa Connect Local **v0.1.0-beta.3**. Getestet an einem CORE One mit MMU3 und einem WLED-Controller.
 
 ## Funktionsweise
 
@@ -49,7 +49,7 @@ Um eine Änderung auszuprobieren, einen Release-Ordner bauen und auf dem Server 
 make core       # holt den Quellbaum von Prusa Connect Local nach .core und baut dessen UI-Bibliotheken
 make test
 make release    # baut release/spoolglow/ und release/spoolglow-<version>.tar.gz
-prusa-connect module add github.com/gilbert-1705/pcl-spoolglow@0.2.2 -from release/spoolglow -approve
+prusa-connect module add github.com/gilbert-1705/pcl-spoolglow@0.2.3 -from release/spoolglow -approve
 ```
 
 Releases baut und veröffentlicht der Builder des Prusa Plugin Marketplace aus einem GitHub-Release mit dem Tag `v<version>` (`.github/workflows/release.yml`). Jeder Pull Request lässt denselben Builder als Probelauf laufen (`.github/workflows/release-check.yml`): Er baut und prüft alles, lädt aber nichts hoch. Änderungen stehen im [CHANGELOG.md](CHANGELOG.md).
@@ -68,6 +68,8 @@ Die Einrichtung hat zwei Schritte:
 Die eigene Seite der Erweiterung (Einstellungen → Spool lights) nennt die Schritte und zeigt, welcher Drucker an welchem Controller hängt.
 
 Mehrere Drucker können sich einen Controller teilen (mit unterschiedlicher erster LED). Über die acht Controller hinaus gibt es keine Grenze für Drucker.
+
+Ist eine Controller-Adresse nicht verwendbar (zum Beispiel `https://` oder ein anderer Port als 80), bleibt nur dieser Controller außen vor: Seine Streifen bleiben dunkel, die anderen Controller arbeiten weiter. Die Seite der Erweiterung und die Karte am Drucker sagen, was an der Adresse nicht stimmt und welche Option zu korrigieren ist.
 
 Die Beschreibungen der Optionen in Prusa Connect sind englisch; die Bedeutung steht in der Tabelle der [englischen README](README.md#options). Die Kammerbeleuchtung meldet Prusa Connect Local nur als Helligkeit in Prozent, ohne Farbe. `follow_chamber` übernimmt deshalb die Helligkeit; die Farbe bleibt `idle_color`.
 

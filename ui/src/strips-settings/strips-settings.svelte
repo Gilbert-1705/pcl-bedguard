@@ -11,7 +11,14 @@
   import { Button, ListingSkeleton, RowList, SettingsPane } from '@prusa/connect-ui/primitives';
   import { onMount } from 'svelte';
 
-  import { type Printer, readPrinters, readSetup, removeOrphans, type Setup } from '../api';
+  import {
+    type Printer,
+    readPrinters,
+    readSetup,
+    refusedOf,
+    removeOrphans,
+    type Setup,
+  } from '../api';
   import { heldHost } from '../host';
 
   const t = heldHost().t;
@@ -70,6 +77,14 @@
       <li>{t('howto.test')}</li>
     </ol>
 
+    {#if setup}
+      {#each setup.refused ?? [] as r (r.controller)}
+        <p class="text-sm text-destructive" data-part="refused">
+          {t('refused.note', { n: r.controller, problem: t(`problem.${r.problem}`) })}
+        </p>
+      {/each}
+    {/if}
+
     {#if setup && setup.orphans > 0}
       <div class="flex flex-wrap items-center gap-3 text-sm" data-part="orphans">
         <span>{t('orphans.note', { n: setup.orphans })}</span>
@@ -81,7 +96,7 @@
 
     {#if setup === undefined && !failed}
       <ListingSkeleton label={t('settings.reading')} rows={2} />
-    {:else if setup && setup.controllers.length === 0}
+    {:else if setup && setup.controllers.length === 0 && (setup.refused ?? []).length === 0}
       <p class="text-body" data-part="no-controller">{t('settings.noController')}</p>
     {:else if setup && printers.length === 0}
       <p class="text-muted-foreground">{t('settings.noPrinters')}</p>
@@ -102,7 +117,11 @@
               {/if}
             </span>
             <span class="text-muted-foreground">{stateOf(printer)}</span>
-            {#if strip && printer.strip && !printer.strip.reachable && printer.strip.error}
+            {#if strip && setup && refusedOf(setup, strip.controller) !== undefined}
+              <span class="w-full text-xs text-destructive" data-part="refused">
+                {t('refused.strip', { n: strip.controller })}
+              </span>
+            {:else if strip && printer.strip && !printer.strip.reachable && printer.strip.error}
               <span class="w-full text-xs text-destructive">
                 {t('status.unreachable', { error: printer.strip.error })}
               </span>

@@ -34,7 +34,7 @@ import (
 
 const (
 	name    = "spoolglow"
-	release = extension.Version("0.2.2")
+	release = extension.Version("0.2.3")
 )
 
 //go:embed openapi.json
@@ -103,6 +103,13 @@ func run() error {
 			checked, err := held.Check()
 			if err != nil {
 				return err
+			}
+
+			// A controller with an unusable address is left out; the others
+			// work. The log names the option, not the address.
+			for _, r := range checked.Refused() {
+				log.Warn("controller address not usable, its strips stay dark",
+					"option", fmt.Sprintf("controller_%d", r.Controller), "problem", string(r.Problem))
 			}
 
 			if grants.Data == "" {

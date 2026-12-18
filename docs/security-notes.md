@@ -14,7 +14,7 @@ The browser part (`ui/`) is a card on each printer's Printer tab and an overview
 
 | Route | What it does | Who |
 |---|---|---|
-| `GET /setup` | Numbers of the configured controllers, number of slots, the saved strips, the number of strips of removed printers | strips of printers the person may observe; removed printers only as a count |
+| `GET /setup` | Numbers of the configured controllers, the numbers of controllers whose address is not usable with a reason code (`refused`, never the address), number of slots, the saved strips, the number of strips of removed printers | strips of printers the person may observe; removed printers only as a count |
 | `GET /printers` | Name, model, connection, MMU slot and strip status | printers the person may observe |
 | `PUT /printers` | Replaces the strips of the printers the person may observe | 403 if the body names any other printer |
 | `PUT /printers/{id}` | Sets the strip of one printer; the other strips stay | 403 for a printer the person may not observe |
@@ -55,7 +55,7 @@ The browser part (`ui/`) is a card on each printer's Printer tab and an overview
 
 ## Logs
 
-- The module logs to stderr, which the host collects: start, the number of saved strips, and when a controller stops or starts answering (once per change, with the device ID). Controller addresses are not logged.
+- The module logs to stderr, which the host collects: start, the number of saved strips, and when a controller stops or starts answering (once per change, with the device ID). A controller whose address is not usable is logged once at start with its option name and a reason code. Controller addresses are not logged.
 
 ## Known limits
 

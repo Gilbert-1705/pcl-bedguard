@@ -39,6 +39,44 @@ const maxAnswer = 64 << 10
 // ErrAddress is wrapped by every error about a controller address.
 var ErrAddress = errors.New("the WLED address is not usable")
 
+// Problem names why a controller address is not usable. It never holds the
+// address, so it can be shown to anyone who sees the settings page.
+type Problem string
+
+// The problems Endpoint reports.
+const (
+	ProblemNotAddress Problem = "not_address"
+	ProblemScheme     Problem = "scheme"
+	ProblemUser       Problem = "user"
+	ProblemHost       Problem = "host"
+	ProblemPort       Problem = "port"
+	ProblemPath       Problem = "path"
+	ProblemQuery      Problem = "query"
+)
+
+var problemText = map[Problem]string{
+	ProblemNotAddress: "not an address",
+	ProblemScheme:     "it has to start with http://",
+	ProblemUser:       "it may not carry a user or password",
+	ProblemHost:       "it names no host",
+	ProblemPort:       "only port " + Port + " is allowed",
+	ProblemPath:       "it may not have a path",
+	ProblemQuery:      "it may not have a query or fragment",
+}
+
+// AddressError is the error Endpoint answers. It wraps ErrAddress.
+type AddressError struct {
+	Problem Problem
+}
+
+func (e *AddressError) Error() string {
+	return ErrAddress.Error() + ": " + problemText[e.Problem]
+}
+
+func (e *AddressError) Unwrap() error { return ErrAddress }
+
+func refuse(p Problem) (string, error) { return "", &AddressError{Problem: p} }
+
 // Color is one LED colour with a separate white channel: red, green, blue,
 // white, each 0 to 255. On an RGB strip the white value is ignored.
 type Color [4]uint8
@@ -123,22 +161,22 @@ func Body(s Scene, brightness int) ([]byte, error) {
 func Endpoint(address string) (string, error) {
 	u, err := url.Parse(strings.TrimSpace(address))
 	if err != nil {
-		return "", fmt.Errorf("%w: not an address", ErrAddress)
+		return refuse(ProblemNotAddress)
 	}
 
 	switch {
 	case u.Scheme != "http":
-		return "", fmt.Errorf("%w: it has to start with http://", ErrAddress)
+		return refuse(ProblemScheme)
 	case u.User != nil:
-		return "", fmt.Errorf("%w: it may not carry a user or password", ErrAddress)
+		return refuse(ProblemUser)
 	case u.Hostname() == "":
-		return "", fmt.Errorf("%w: it names no host", ErrAddress)
+		return refuse(ProblemHost)
 	case u.Port() != "" && u.Port() != Port:
-		return "", fmt.Errorf("%w: only port %s is allowed", ErrAddress, Port)
+		return refuse(ProblemPort)
 	case u.Path != "" && u.Path != "/":
-		return "", fmt.Errorf("%w: it may not have a path", ErrAddress)
+		return refuse(ProblemPath)
 	case u.RawQuery != "" || u.Fragment != "" || u.Opaque != "":
-		return "", fmt.Errorf("%w: it may not have a query or fragment", ErrAddress)
+		return refuse(ProblemQuery)
 	}
 
 	return "http://" + net.JoinHostPort(u.Hostname(), Port) + "/json/state", nil

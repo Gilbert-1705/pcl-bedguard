@@ -16,12 +16,30 @@ export interface Strip {
 export interface Setup {
   /** Controllers set in the options. Their addresses stay on the server. */
   controllers: number[];
+  /**
+   * Controllers whose address in the options is not usable, with why. Their
+   * strips stay dark until the option is fixed; the others keep working.
+   */
+  refused: Refused[];
   slots: number;
   /** Strips of the printers this person may observe. */
   printers: Strip[];
   /** Strips of printers removed from Prusa Connect. */
   orphans: number;
 }
+
+/** Why a controller address is not usable (internal/wled Problem). */
+export type Problem = 'not_address' | 'scheme' | 'user' | 'host' | 'port' | 'path' | 'query';
+
+/** A controller whose address in the options is not usable. */
+export interface Refused {
+  controller: number;
+  problem: Problem;
+}
+
+/** The problem of controller n, when its address is not usable. */
+export const refusedOf = (setup: Setup, n: number): Problem | undefined =>
+  (setup.refused ?? []).find((r) => r.controller === n)?.problem;
 
 /** What a strip did last, from GET /printers. */
 export interface StripStatus {

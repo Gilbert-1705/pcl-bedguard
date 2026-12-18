@@ -7,14 +7,14 @@
 # strip into slots, and an overview on the extension's settings page.
 #
 # Install from a release folder (see README.md):
-#   prusa-connect module add github.com/gilbert-1705/pcl-spoolglow@0.2.2 -from <release> -approve
+#   prusa-connect module add github.com/gilbert-1705/pcl-spoolglow@0.2.3 -from <release> -approve
 
 name: spoolglow
 title: MMU Spool Lights
 summary: Lights up the spool your MMU3 is printing from on an LED strip driven by a WLED controller and shows when a print is done.
 codeowner: Gilbert-1705
 kind: sink
-version: 0.2.2
+version: 0.2.3
 license: MIT
 contract_major: 1
 openapi: openapi.json

@@ -4,7 +4,7 @@
 
 An extension for [Prusa Connect Local](https://github.com/prusa3d/prusa-connect), the self-hosted Prusa Connect server. It lights up the spool your MMU3 is printing from: an LED strip in front of the spools shows the slot in use in colour and the other slots in white, and turns green when a print is done. The strip is driven by a [WLED](https://kno.wled.ge/) controller (for example an ESP32). The repository is `pcl-spoolglow`.
 
-Status: **0.2.2, the first stable release**. Built against Prusa Connect Local **v0.1.0-beta.3**. Tested on a CORE One with MMU3 and one WLED controller.
+Status: **0.2.3**. Built against Prusa Connect Local **v0.1.0-beta.3**. Tested on a CORE One with MMU3 and one WLED controller.
 
 ## How it works
 
@@ -49,7 +49,7 @@ To try a change, build a release folder and install it on the server (needs Go 1
 make core       # fetches the Prusa Connect Local source tree into .core and builds its UI libraries
 make test
 make release    # builds release/spoolglow/ and release/spoolglow-<version>.tar.gz
-prusa-connect module add github.com/gilbert-1705/pcl-spoolglow@0.2.2 -from release/spoolglow -approve
+prusa-connect module add github.com/gilbert-1705/pcl-spoolglow@0.2.3 -from release/spoolglow -approve
 ```
 
 Releases are built and published by the Prusa Plugin Marketplace builder from a GitHub release tagged `v<version>` (`.github/workflows/release.yml`). Every pull request runs the same builder as a dry run (`.github/workflows/release-check.yml`), which builds and checks everything but uploads nothing. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
@@ -73,7 +73,7 @@ Several printers can share one controller (with different first LEDs), and there
 
 | Option | Default | Meaning |
 |---|---|---|
-| `controller_1` … `controller_8` | empty | Address of a WLED controller, for example `http://wled-spools.local`. Only `http://` on port 80. Empty leaves it unused. |
+| `controller_1` … `controller_8` | empty | Address of a WLED controller, for example `http://wled-spools.local`. Only `http://` on port 80. Empty leaves it unused. An address that is not usable leaves only this controller out; the settings page and the printer card say why, and the other controllers keep working. |
 | `brightness` | 128 | Brightness of the strips, 1–255. |
 | `idle_color` | `white` | Colour of the spools not in use: `white` or `#rrggbb`. |
 | `idle_brightness` | 40 | How bright the spools not in use are lit, 0 (off) to 255. |

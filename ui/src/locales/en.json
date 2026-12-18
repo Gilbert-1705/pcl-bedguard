@@ -41,5 +41,15 @@
   "overview.noStrip": "No strip",
   "orphans.note": "Strips of {n} removed printer(s) are still saved and keep their LEDs taken.",
   "orphans.remove": "Remove them",
-  "orphans.removed": "The strips of removed printers are gone."
+  "orphans.removed": "The strips of removed printers are gone.",
+  "refused.note": "Controller {n} is not used: {problem} Fix the option controller_{n} under Settings → Extensions → MMU Spool Lights. Its strips stay dark until then; the other controllers keep working.",
+  "refused.strip": "This strip stays dark: the address of controller {n} in the options is not usable.",
+  "refused.option": "Controller {n} (address not usable)",
+  "problem.not_address": "It is not an address.",
+  "problem.scheme": "It has to start with http://.",
+  "problem.user": "It may not carry a user or password.",
+  "problem.host": "It names no host.",
+  "problem.port": "Only port 80 is allowed.",
+  "problem.path": "It may not have a path.",
+  "problem.query": "It may not have a query or fragment."
 }

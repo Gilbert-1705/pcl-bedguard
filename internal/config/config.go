@@ -84,9 +84,34 @@ type Look struct {
 // Checked is the options after Check.
 type Checked struct {
 	// Endpoints holds the state API of controller n at index n-1, and an
-	// empty string for a controller the operator left empty.
+	// empty string for a controller the operator left empty or whose
+	// address is not usable.
 	Endpoints [Controllers]string
-	Look      Look
+	// Problems holds why the address of controller n is not usable, at
+	// index n-1, and an empty string for every other controller. Such a
+	// controller is treated as not set: its strips stay dark, and every
+	// other controller works.
+	Problems [Controllers]wled.Problem
+	Look     Look
+}
+
+// Refused is a controller whose address is not usable.
+type Refused struct {
+	Controller int          `json:"controller"`
+	Problem    wled.Problem `json:"problem"`
+}
+
+// Refused lists the controllers whose address is not usable, by number.
+func (c Checked) Refused() []Refused {
+	out := []Refused{}
+
+	for i, p := range c.Problems {
+		if p != "" {
+			out = append(out, Refused{Controller: i + 1, Problem: p})
+		}
+	}
+
+	return out
 }
 
 // Endpoint answers the state API of controller n (1 to Controllers), and
@@ -106,7 +131,10 @@ func (s Settings) addresses() [Controllers]string {
 	}
 }
 
-// Check validates the options. An empty controller address is unused.
+// Check validates the options. An empty controller address is unused. An
+// address that is not usable refuses only its own controller (see
+// Checked.Problems), so one typo does not stop the strips on the others.
+// Only options that shape every strip fail the whole check.
 func (s Settings) Check() (Checked, error) {
 	var out Checked
 
@@ -124,7 +152,14 @@ func (s Settings) Check() (Checked, error) {
 
 		endpoint, err := wled.Endpoint(address)
 		if err != nil {
-			return Checked{}, fmt.Errorf("%w: controller_%d: %w", ErrSettings, i+1, err)
+			var refused *wled.AddressError
+			if !errors.As(err, &refused) {
+				return Checked{}, fmt.Errorf("%w: controller_%d: %w", ErrSettings, i+1, err)
+			}
+
+			out.Problems[i] = refused.Problem
+
+			continue
 		}
 
 		out.Endpoints[i] = endpoint

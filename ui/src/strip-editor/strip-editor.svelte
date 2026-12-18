@@ -14,6 +14,8 @@
     id: string;
     draft: Draft;
     controllers: number[];
+    /** Controllers whose address is not usable; shown, not selectable. */
+    refused?: number[];
     slots: number;
     busy: boolean;
     /** The draft is what is saved, so a test lights what is shown. */
@@ -22,8 +24,17 @@
     onTest: (slot: number) => void;
   }
 
-  let { id, draft = $bindable(), controllers, slots, busy, saved, testing, onTest }: Props =
-    $props();
+  let {
+    id,
+    draft = $bindable(),
+    controllers,
+    refused = [],
+    slots,
+    busy,
+    saved,
+    testing,
+    onTest,
+  }: Props = $props();
 
   const t = heldHost().t;
 
@@ -47,6 +58,11 @@
       >
         {#each controllers as n (n)}
           <option value={String(n)}>{t('field.controllerN', { n })}</option>
+        {/each}
+        {#each refused as n (n)}
+          {#if String(n) === draft.controller}
+            <option value={String(n)} disabled>{t('refused.option', { n })}</option>
+          {/if}
         {/each}
       </select>
     </label>
