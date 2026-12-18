@@ -4,7 +4,7 @@
 
 Eine Erweiterung für [Prusa Connect Local](https://github.com/prusa3d/prusa-connect), den selbst betriebenen Prusa-Connect-Server. Sie zeigt an, von welcher Spule die MMU3 gerade druckt: Ein LED-Streifen vor den Spulen leuchtet am aktiven Slot farbig, an den übrigen Slots weiß und wird grün, wenn ein Druck fertig ist. Den Streifen steuert ein [WLED](https://kno.wled.ge/)-Controller (zum Beispiel ein ESP32). Das Repository heißt `pcl-spoolglow`.
 
-Stand: **früh (0.2.1, Vorabversion)**. Gebaut gegen Prusa Connect Local **v0.1.0-beta.3**. Getestet an einem CORE One mit MMU3 und einem WLED-Controller.
+Stand: **0.2.2, die erste stabile Version**. Gebaut gegen Prusa Connect Local **v0.1.0-beta.3**. Getestet an einem CORE One mit MMU3 und einem WLED-Controller.
 
 ## Funktionsweise
 
@@ -41,13 +41,15 @@ Teile, Bemessung, Strom, Verkabelung, Test vor der Montage und Fehlersuche: sieh
 
 ## Installation
 
-Sobald die Erweiterung im Prusa Plugin Marketplace veröffentlicht ist, wird sie in Prusa Connect Local unter **Einstellungen → Erweiterungen** installiert. Bis dahin, oder um eine Änderung auszuprobieren, einen Release-Ordner bauen und auf dem Server installieren (braucht Go 1.26, Node 22 und pnpm):
+Über den Prusa Plugin Marketplace unter **Settings → Extensions** (sie ist eine Community-Erweiterung: dort unter **Marketplace settings** den Schalter **Show community extensions** einschalten). Seit Prusa Connect Local v0.1.0-beta.3 braucht das Installieren und Aktualisieren einer Erweiterung die Admin-Rolle der Organisation.
+
+Um eine Änderung auszuprobieren, einen Release-Ordner bauen und auf dem Server installieren (braucht Go 1.26, Node 22 und pnpm):
 
 ```bash
 make core       # holt den Quellbaum von Prusa Connect Local nach .core und baut dessen UI-Bibliotheken
 make test
 make release    # baut release/spoolglow/ und release/spoolglow-<version>.tar.gz
-prusa-connect module add github.com/gilbert-1705/pcl-spoolglow@0.2.1 -from release/spoolglow -approve
+prusa-connect module add github.com/gilbert-1705/pcl-spoolglow@0.2.2 -from release/spoolglow -approve
 ```
 
 Releases baut und veröffentlicht der Builder des Prusa Plugin Marketplace aus einem GitHub-Release mit dem Tag `v<version>` (`.github/workflows/release.yml`). Jeder Pull Request lässt denselben Builder als Probelauf laufen (`.github/workflows/release-check.yml`): Er baut und prüft alles, lädt aber nichts hoch. Änderungen stehen im [CHANGELOG.md](CHANGELOG.md).
@@ -73,7 +75,7 @@ Die fünf Slots teilen sich die LEDs, die nach den Lücken übrig bleiben, so gl
 
 ## Ohne Druck ausprobieren
 
-[docs/demo/spoolglow-demo-mmu3-coreone.gcode](docs/demo/spoolglow-demo-mmu3-coreone.gcode) ist ein kurzer G-Code für einen CORE One mit MMU3. Er wechselt durch alle fünf Slots und entlädt wieder, ohne zu heizen, eine Achse zu bewegen oder durch die Düse zu extrudieren. So sieht man, wie der Streifen den Slots folgt und am Ende die Fertig-Farbe zeigt. Vorher alle fünf Slots bestücken und die Düse über das Druckermenü entladen. Die Datei erklärt jeden Schritt (auf Englisch).
+[docs/demo/spoolglow-demo-mmu3-coreone.gcode](docs/demo/spoolglow-demo-mmu3-coreone.gcode) ist ein kurzer G-Code für einen CORE One mit MMU3. Er wechselt durch alle fünf Slots und entlädt wieder, ohne zu heizen, eine Achse zu bewegen oder durch die Düse zu extrudieren. So sieht man, wie der Streifen den Slots folgt und am Ende die Fertig-Farbe zeigt. Vorher alle fünf Slots bestücken und die Düse über das Druckermenü entladen. Die Datei erlaubt für die kurzen Bewegungen der MMU kaltes Extrudieren (`M302 S0`) und schaltet den Schutz am Ende wieder ein; wer sie vorher abbricht, sendet `M302 S170` oder startet den Drucker neu. Die Datei erklärt jeden Schritt (auf Englisch).
 
 ## Netz und Sicherheit
 

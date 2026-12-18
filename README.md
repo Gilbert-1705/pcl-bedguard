@@ -4,7 +4,7 @@
 
 An extension for [Prusa Connect Local](https://github.com/prusa3d/prusa-connect), the self-hosted Prusa Connect server. It lights up the spool your MMU3 is printing from: an LED strip in front of the spools shows the slot in use in colour and the other slots in white, and turns green when a print is done. The strip is driven by a [WLED](https://kno.wled.ge/) controller (for example an ESP32). The repository is `pcl-spoolglow`.
 
-Status: **early (0.2.1, pre-release)**. Built against Prusa Connect Local **v0.1.0-beta.3**. Tested on a CORE One with MMU3 and one WLED controller.
+Status: **0.2.2, the first stable release**. Built against Prusa Connect Local **v0.1.0-beta.3**. Tested on a CORE One with MMU3 and one WLED controller.
 
 ## How it works
 
@@ -41,13 +41,15 @@ Parts, sizing, power, wiring, a test before mounting and troubleshooting: see th
 
 ## Installation
 
-Once the extension is published on the Prusa Plugin Marketplace, install it in Prusa Connect Local under **Settings → Extensions**. Until then, or to try a change, build a release folder and install it on the server (needs Go 1.26, Node 22 and pnpm):
+From the Prusa Plugin Marketplace under **Settings → Extensions** (it is a community extension: switch on **Show community extensions** under **Marketplace settings** there). Since Prusa Connect Local v0.1.0-beta.3, installing and updating an extension takes the admin role of the organization.
+
+To try a change, build a release folder and install it on the server (needs Go 1.26, Node 22 and pnpm):
 
 ```bash
 make core       # fetches the Prusa Connect Local source tree into .core and builds its UI libraries
 make test
 make release    # builds release/spoolglow/ and release/spoolglow-<version>.tar.gz
-prusa-connect module add github.com/gilbert-1705/pcl-spoolglow@0.2.1 -from release/spoolglow -approve
+prusa-connect module add github.com/gilbert-1705/pcl-spoolglow@0.2.2 -from release/spoolglow -approve
 ```
 
 Releases are built and published by the Prusa Plugin Marketplace builder from a GitHub release tagged `v<version>` (`.github/workflows/release.yml`). Every pull request runs the same builder as a dry run (`.github/workflows/release-check.yml`), which builds and checks everything but uploads nothing. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
@@ -88,7 +90,7 @@ The chamber light has no colour Prusa Connect Local reports, only its brightness
 
 ## Trying it without printing
 
-[docs/demo/spoolglow-demo-mmu3-coreone.gcode](docs/demo/spoolglow-demo-mmu3-coreone.gcode) is a short G-code for a CORE One with MMU3. It changes through all five slots and unloads again, without heating, moving an axis or extruding through the nozzle, so you can watch the strip follow the slots and show the finished colour. Before you start, fill all five slots and unload the nozzle from the printer menu. The file explains each step.
+[docs/demo/spoolglow-demo-mmu3-coreone.gcode](docs/demo/spoolglow-demo-mmu3-coreone.gcode) is a short G-code for a CORE One with MMU3. It changes through all five slots and unloads again, without heating, moving an axis or extruding through the nozzle, so you can watch the strip follow the slots and show the finished colour. Before you start, fill all five slots and unload the nozzle from the printer menu. The file allows cold extrusion (`M302 S0`) for the MMU's short moves and turns the protection back on at the end; if you stop it early, send `M302 S170` or restart the printer. The file explains each step.
 
 ## Network and security
 
