@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-18
+
+The first stable release. No new features; it updates the toolchain and build tools behind 0.2.1, which Prusa approved in the beta channel.
+
+### Security
+- Go 1.26.12 (was 1.26.11). It fixes GO-2026-7049, GO-2026-7051 and GO-2026-7052 in `net/http`, which `govulncheck` reported as reachable, and GO-2026-7037/GO-2026-7039.
+- Vite 8.3.8 (was 8.3.4), with the fix for GHSA-p4f5-76q4-ffq7 in the dev server. Vite only builds the settings page; the dev server is not part of the extension.
+- `minimatch` 11 through a pnpm override (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). It is pulled in by the lint tooling only and is not part of the extension.
+
+### Changed
+- README: installation from the Plugin Marketplace (community extensions), and what the demo G-code does with cold extrusion.
+
 ## [0.2.1] - 2026-12-07
 
 Fixes from the Plugin Marketplace review of 0.2.0.
