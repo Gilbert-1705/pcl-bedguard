@@ -10,7 +10,7 @@
       "get": {
         "operationId": "read-status",
         "summary": "The setup and the last check of a printer",
-        "description": "Whether a camera is set, whether it looks at this printer, the action of a failed check, whether a reference is stored, the last check and a setup problem such as a missing ffmpeg.",
+        "description": "Whether a camera is set, whether it looks at this printer, the action of a failed check, the compared region and the tolerance, whether a reference is stored, the last check, whether the module itself may pause this printer (can_pause) and a setup problem such as a missing ffmpeg.",
         "parameters": [
           {
             "name": "device",

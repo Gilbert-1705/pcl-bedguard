@@ -87,3 +87,18 @@ func TestReferenceNeedsTheWatchedPrinter(t *testing.T) {
 		t.Fatal("the camera was read for another printer")
 	}
 }
+
+func TestStatusSaysWhetherTheModuleMayPause(t *testing.T) {
+	g, _ := newTestGuard(t, actionPause, &fakeCamera{})
+	s := &service{guard: g, access: fakeAccess{"user:v observe " + testDevice: true}}
+
+	if rec := call(t, s, "GET", "/status?device="+testDevice, "user:v"); !strings.Contains(rec.Body.String(), `"can_pause":false`) {
+		t.Fatalf("without the grant: %s", rec.Body)
+	}
+
+	s.access = fakeAccess{"user:v observe " + testDevice: true, " operate " + testDevice: true}
+
+	if rec := call(t, s, "GET", "/status?device="+testDevice, "user:v"); !strings.Contains(rec.Body.String(), `"can_pause":true`) {
+		t.Fatalf("with the grant: %s", rec.Body)
+	}
+}

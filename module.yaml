@@ -48,6 +48,15 @@ permissions:
   - observe
   - operate
 
+ui:
+  entry: ui/index.js
+  library: ">=0.0.1 <1.0.0"
+  contributes:
+    # The reference, the last check and the pause permission of a printer.
+    device_tab:
+      - id: bedguard
+        title: Bed Guard
+
 needs:
   # The reference picture and the picture of the last check of each printer.
   data: true

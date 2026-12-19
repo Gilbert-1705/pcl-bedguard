@@ -1,0 +1,110 @@
+# Security notes
+
+For operators and reviewers: what this extension runs, where it connects, what
+it reads and writes, and why. The line numbers move; search for the names.
+
+## What it may do
+
+`module.yaml` lists the permissions `observe` and `operate`.
+
+- **observe:** follow the starts of prints (`device.job.started`) and read the
+  printer list, to find the printer the camera looks at.
+- **operate:** the ceiling for pausing a print as the extension itself. The
+  install gives it on no printer. A person who administers a printer gives it
+  from the Bed Guard tab ("Allow the extension to pause this printer"), which
+  writes one grant: `operator` on that printer for this instance
+  (`ui/src/grants.ts`, the same way as the core's simple-queue extension). The
+  tab says that the grant allows every printer command and offers to take it
+  back. The process sends one command: `core.command.pause_print`
+  (`guard.go`, `verbPause`), only after a failed check at a print start, and
+  only when the setting `action` is `pause`.
+- **Never paused:** a camera that does not answer, a picture that cannot be
+  compared, a missing reference, a check by hand (`POST /test`), and a print
+  start that arrives more than two minutes late.
+
+## Network: only the camera
+
+One egress entry: the host in the setting `camera_url`, from the process, on
+ports 554, 8554, 322, 80, 8080 and 443.
+
+- **Why:** at a print start, and when a person takes a reference or checks by
+  hand, the extension reads a few frames (default 4) from the camera that looks
+  at the bed. RTSP (`rtsp://`, `rtsps://`) is a live stream, HTTP(S) a snapshot
+  address that answers one JPEG.
+- **What is sent:** the RTSP or HTTP request, with the camera username and
+  password when they are set. No print data, nothing from Prusa Connect.
+- **Enforced, not only declared** (`camera.go`, `checkCameraURL`): the settings
+  are refused unless `camera_url` has one of the four schemes, a host and a
+  port from exactly the declared list. `TestTheDeclaredCameraPortsAreTheEnforcedOnes`
+  keeps `module.yaml` and the code in step.
+- **Redirects:** the snapshot client (`cameraClient`) follows a redirect only to
+  the same scheme, host and port, at most twice.
+- **RTSP:** ffmpeg is started with `-rtsp_transport tcp` and
+  `-protocol_whitelist rtsp,rtp,tcp,udp,tls` (`grab.go`, `grabArgs`).
+- **RTSP redirects (known limit):** ffmpeg's RTSP client follows a 3xx answer of
+  the camera, and ffmpeg has no option to turn that off. The whitelist keeps
+  such a redirect on RTSP, but not on the host in `camera_url`, and the
+  credentials may go along. Only the camera itself can send such an answer; use
+  a camera account that can only view the stream.
+
+There is no other connection: no update check, no telemetry, no third-party
+service.
+
+## The ffmpeg child process
+
+| Where | What | Input | Output |
+|---|---|---|---|
+| `grab.go`, `ffmpegCamera.grab` | reads up to 10 frames, two a second, and stops | `camera_url` | JPEGs on stdout |
+| `ffmpegcheck.go`, `checkFFmpeg` | `ffmpeg -hide_banner -version`, to show a missing ffmpeg on the tab | none | first line |
+
+- **No shell.** `exec.CommandContext(path, args...)` only.
+- **Fixed arguments.** The only value from settings besides the address is the
+  number of frames, an integer checked to be 1 to 10.
+- **The address cannot become an option:** it is checked to start with one of
+  the four schemes, so it never starts with `-`.
+- **The program** comes from the admin-only setting `ffmpeg`; `checkFFmpeg`
+  resolves it with `exec.LookPath`.
+- **Bounded:** each grab ends after 20 seconds (`grabTimeout`); a JPEG is at
+  most 16 MiB, a picture at most 8192 × 8192 pixels before it is decoded.
+
+## Logs
+
+ffmpeg repeats the address it was given in its errors. Every line is passed
+through `redact.go` first, which blanks the password and the user of the
+address. The process logs the device id and the share of the bed that
+differed, never the address or the credentials.
+
+## Data it keeps
+
+In its own data directory, per printer: `reference.jpg` (taken by a person
+who may operate the printer) and `last.jpg` (the frame of the last check),
+each written atomically with mode 0600 into a folder named after the checked
+device id (`store.go`, pattern `^[A-Za-z0-9_-]{1,128}$`). The pictures show the
+print bed and whatever else the camera sees.
+
+## Routes
+
+The host takes `view_resource` on the instance before a GET and
+`operate_resource` before anything else. On top of that, every route takes a
+`device` and asks the host about the person on the page (`access.go`):
+
+| Route | Needs on the printer |
+|---|---|
+| `GET /status`, `GET /picture` | observe |
+| `POST /reference`, `DELETE /reference`, `POST /test` | operate |
+
+`GET /picture` answers only files that start like a JPEG, as `image/jpeg` with
+`nosniff`. `POST /reference` and `POST /test` read the camera only for the
+printer it looks at (setting `printer`), otherwise 409.
+
+## Known limits
+
+- **Not a guarantee.** A picture comparison can miss a thin part or a
+  transparent film, and can fail on a changed camera position or light. Bed
+  Guard is an extra check, not a reason to start prints unattended.
+- **Checked after the start.** Prusa Connect Local has no way for an extension
+  to hold a print before it starts. The check runs when the start is reported,
+  usually while the printer heats up.
+- **Camera password on the command line:** ffmpeg takes RTSP credentials only
+  in the address, so they are visible to processes of the same user on the
+  same machine while a grab runs (a few seconds).

@@ -28,10 +28,17 @@ type status struct {
 	Watched bool `json:"watched"`
 	// Action is off, warn or pause.
 	Action string `json:"action"`
+	// Region is the part of the picture that is compared, in percent.
+	Region rect `json:"region"`
+	// Tolerance is how much of the bed may differ, in percent.
+	Tolerance int `json:"tolerance"`
 	// Reference is true when a reference picture is stored.
 	Reference bool `json:"reference"`
 	// Last is the last check of this printer, if any.
 	Last *Check `json:"last,omitempty"`
+	// CanPause is true when the module itself may operate this printer,
+	// that is when somebody gave it the operator grant on the tab.
+	CanPause bool `json:"can_pause"`
 	// Problem is a setup problem the tab shows, such as a missing ffmpeg.
 	Problem string `json:"problem,omitempty"`
 }
@@ -187,7 +194,10 @@ func (s *service) statusOf(ctx context.Context, device string) status {
 		Configured: s.guard.camera != nil,
 		Watched:    s.guard.boundDevice() == device,
 		Action:     s.guard.settings.Action,
+		Region:     s.guard.settings.region,
+		Tolerance:  s.guard.settings.Tolerance,
 		Reference:  s.guard.store.has(device, pictureReference),
+		CanPause:   moduleMay(ctx, s.access, actionOperate, device),
 	}
 
 	if st.Watched {

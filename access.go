@@ -41,3 +41,19 @@ func may(ctx context.Context, access checker, person, action, device string) boo
 
 	return err == nil && decision.Allowed
 }
+
+// moduleMay reports whether the module itself may do action on the printer:
+// an empty subject asks about this instance. It fails closed.
+func moduleMay(ctx context.Context, access checker, action, device string) bool {
+	if access == nil || strings.TrimSpace(device) == "" {
+		return false
+	}
+
+	decision, err := access.Check(ctx, accessapi.CheckParams{
+		Action:     action,
+		ObjectType: objectDevice,
+		ObjectID:   device,
+	})
+
+	return err == nil && decision.Allowed
+}

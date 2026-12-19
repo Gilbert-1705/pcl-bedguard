@@ -36,7 +36,10 @@ var errSettings = errors.New("the bed guard settings are not usable")
 
 // rect is a part of the picture in percent: left, top, width, height.
 type rect struct {
-	X, Y, W, H int
+	X int `json:"x"`
+	Y int `json:"y"`
+	W int `json:"w"`
+	H int `json:"h"`
 }
 
 // full is the whole picture.

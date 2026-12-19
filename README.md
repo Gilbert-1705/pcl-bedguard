@@ -1,0 +1,104 @@
+# Bed Guard for Prusa Connect Local
+
+[Deutsch](README.de.md)
+
+Bed Guard checks the print bed with your camera when a print starts. When the
+print sheet is missing or something is still lying on it, it warns you on the
+printer's page or pauses the print.
+
+**Status:** early (0.1.0, not released). Thresholds are tested with synthetic
+pictures only. Bed Guard is an extra check and no guarantee: do not rely on it
+to start prints unattended.
+
+Built on [Prusa Connect Local](https://github.com/prusa3d/prusa-connect) by
+Prusa Research a.s.
+
+## How it works
+
+1. You take a **reference picture** of the empty bed with the sheet on, on the
+   printer's **Bed Guard** tab.
+2. When a print starts (also one started on the printer's own screen), Bed Guard
+   reads a few frames from the camera, half a second apart.
+3. It compares the bed region of each frame with the reference: both are
+   scaled down to a small grey picture, the brightness is matched (at most by
+   a factor of 2, so a missing sheet is not "corrected away"), and the bed is cut
+   into 12 × 8 cells. The best frame counts, so a head that crosses one frame
+   does not fail the check.
+4. If more of the bed differs than the tolerance allows, Bed Guard **warns**
+   (default) or **pauses** the print.
+
+Prusa Connect Local has no way for an extension to hold a print before it
+starts, so the check runs right after the start, usually while the printer
+heats up.
+
+## Requirements
+
+- Prusa Connect Local 0.1.0-beta.3 or later.
+- A camera that sees the bed: an RTSP stream (for example the Prusa Buddy3D) or
+  an HTTP address that answers one JPEG.
+- For RTSP: **ffmpeg** on the server where Prusa Connect Local runs. It is not
+  part of Prusa Connect Local. On Debian or Ubuntu: `apt install ffmpeg`. In the
+  official Docker image, build your own image with ffmpeg added. If ffmpeg is
+  elsewhere, set the setting `ffmpeg` to its full path. The tab tells you when
+  ffmpeg is missing.
+
+## Setup
+
+1. Install the extension and approve its permissions (`observe`, `operate`; see
+   below), the camera connection and the data folder.
+2. Settings → Extensions → Bed Guard:
+   - `camera_url`, and `camera_username` / `camera_password` if needed. Use a
+     camera account that can only view the stream.
+   - `printer`: name or ID of the printer the camera looks at (empty with a
+     single printer).
+3. On the printer's **Bed Guard** tab: put the sheet on, clear the plate, then
+   **Take reference**. **Check now** compares at once and never pauses.
+4. Narrow `region` to the bed if the picture shows more than the bed, then
+   take the reference again.
+5. To pause on a failed check: set `action` to `pause`, and on the tab
+   **Allow the extension to pause this printer** (only a person who administers
+   the printer can).
+
+## Settings
+
+| Key | Default | Meaning |
+|---|---|---|
+| `camera_url` | empty | `rtsp://…`, `rtsps://…`, `http://…` or `https://…` on port 554, 8554, 322, 80, 8080 or 443. Empty checks nothing. |
+| `camera_username`, `camera_password` | empty | Camera credentials, if needed. |
+| `printer` | empty | Name or ID of the printer the camera looks at. |
+| `action` | `warn` | `off`, `warn` or `pause`. |
+| `region` | `0,0,100,100` | Bed region in percent of the picture: left, top, width, height. |
+| `tolerance` | `2` | Share of the bed (percent of the cells) that may differ. One cell is about 1 %. |
+| `sensitivity` | `50` | 1 (only large changes count) to 100 (small changes count too). |
+| `frames` | `4` | Frames compared at a print start (1 to 10). |
+| `ffmpeg` | `ffmpeg` | Name or path of ffmpeg. |
+
+## Permissions
+
+- **observe:** follow print starts and read the printers.
+- **operate:** only as a ceiling. The install gives it on no printer. The tab's
+  switch writes the `operator` grant for this extension on one printer. That
+  grant would allow every printer command; Bed Guard sends only `pause_print`.
+
+Details for operators and reviewers: [docs/security-notes.md](docs/security-notes.md).
+
+## Build
+
+Needs Go 1.26, Node 22, pnpm 11, git.
+
+```sh
+make core      # fetches Prusa Connect Local (pinned commit) into .core
+make test      # go vet and tests
+make check     # type check of the browser part
+make release   # release/bedguard/ and release/bedguard-<version>.tar.gz
+```
+
+Install from a release folder:
+
+```sh
+prusa-connect module add github.com/gilbert-1705/pcl-bedguard@0.1.0 -from release/bedguard -approve
+```
+
+## License
+
+MIT, see [LICENSE](LICENSE).
