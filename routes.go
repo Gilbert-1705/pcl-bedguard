@@ -73,7 +73,9 @@ func (s *service) routes() http.Handler {
 			return
 		}
 
-		if err != nil {
+		// Only a JPEG leaves this route: a stored file that does not start
+		// like one is not sent.
+		if err != nil || len(data) < 4 || data[0] != 0xFF || data[1] != 0xD8 {
 			writeError(w, http.StatusInternalServerError, "the picture could not be read")
 
 			return
@@ -83,7 +85,8 @@ func (s *service) routes() http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write(data)
+		// A JPEG served as image/jpeg with nosniff, not HTML.
+		_, _ = w.Write(data) // nosemgrep: go.lang.security.audit.xss.no-direct-write-to-responsewriter.no-direct-write-to-responsewriter, go.lang.security.audit.xss.no-direct-write-to-responsewriter
 	})
 
 	mux.HandleFunc("POST /reference", func(w http.ResponseWriter, req *http.Request) {
