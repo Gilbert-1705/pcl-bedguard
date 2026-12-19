@@ -1,0 +1,111 @@
+# Bed Guard for Prusa Connect Local.
+#
+# The Go process (main.go) watches for prints that start. When one starts, it
+# takes a few frames from the camera, compares the print bed with a reference
+# picture of the empty, sheet-covered bed, and warns or pauses the printer when
+# the sheet is missing or something lies on it. The browser bundle in ui/ adds
+# a "Bed Guard" tab to the printer page to take the reference and see the
+# result.
+#
+# Needs ffmpeg on the server for RTSP cameras (not part of Prusa Connect Local),
+# see README.md.
+#
+# Install from a release folder (see README.md):
+#   prusa-connect module add github.com/gilbert-1705/pcl-bedguard@0.1.0 -from <release> -approve
+
+name: bedguard
+title: Bed Guard
+summary: Checks the print bed with the camera when a print starts and warns or pauses the printer when the sheet is missing or the plate is not clear. Works with RTSP or snapshot cameras; RTSP needs ffmpeg on the server.
+codeowner: Gilbert-1705
+kind: sink
+version: 0.1.0
+license: MIT
+contract_major: 1
+openapi: openapi.json
+platforms:
+  - linux_amd64
+  - linux_arm64
+  - darwin_arm64
+  - darwin_amd64
+
+require:
+  # Built and tested against Prusa Connect Local 0.1.0-beta.3.
+  core: ">=0.1.0-beta.3"
+  core-device.list: "*"
+  core-device.get: "*"
+  # Pauses a print when the check fails and action is pause (guard.go).
+  core-device.command: "*"
+  core-bus.subscribe: "*"
+  # The tab shows a printer's pictures only to a person who may observe it,
+  # and takes a reference only for a person who may operate it (access.go).
+  core-access.check: "*"
+
+# observe: follow the starts of prints and read the printers.
+# operate: the ceiling for pausing a print as the module itself. The install
+# gives no printer; a person with administer on a printer allows it from the
+# tab (operator grant for this instance on that printer).
+permissions:
+  - observe
+  - operate
+
+needs:
+  # The reference picture and the picture of the last check of each printer.
+  data: true
+  # The Go process plus ffmpeg, which decodes a few frames of the stream.
+  memory_mib: 256
+
+# The only connection outside Prusa Connect: the camera the operator sets in
+# camera_url. The process enforces this list (camera.go): another port is
+# refused when the settings are read, and a snapshot redirect is followed only
+# to the same scheme, host and port. For rtsp:// and rtsps:// the process
+# starts ffmpeg (setting ffmpeg, no shell, fixed arguments, grab.go) with
+# -rtsp_transport tcp and -protocol_whitelist rtsp,rtp,tcp,udp,tls.
+# Details for reviewers: docs/security-notes.md.
+egress:
+  - option: camera_url
+    ports: [554, 8554, 322, 80, 8080, 443]
+    from: process
+    why: Reads a few frames of the camera when a print starts and when a person takes a reference, to compare the print bed with the reference.
+    sends: The stream or image request to the camera address, with the camera username and password when they are set. No print data.
+
+options:
+  - key: camera_url
+    type: url
+    default: ""
+    summary: Camera address. rtsp://… for a video stream, http://… for an address that answers one JPEG. Allowed ports 554, 8554, 322, 80, 8080 and 443. Empty checks nothing.
+  - key: camera_username
+    type: string
+    default: ""
+    summary: Camera username, if the camera asks for one.
+  - key: camera_password
+    type: secret
+    default: ""
+    summary: Camera password, if the camera asks for one. Use an account that can only view the stream.
+  - key: printer
+    type: string
+    default: ""
+    summary: Name or ID of the printer the camera looks at. Empty takes the only printer.
+  - key: action
+    type: string
+    default: warn
+    summary: What a failed check does. warn shows it on the tab and in the log, pause also pauses the print (needs the permission given on the tab), off checks nothing.
+  - key: region
+    type: string
+    default: "0,0,100,100"
+    summary: Part of the picture that shows the print bed, in percent of the picture as left,top,width,height. The rest of the picture is ignored.
+  - key: tolerance
+    type: int
+    default: "2"
+    summary: How much of the bed may differ from the reference before the check fails, in percent of the bed area (0 to 50).
+  - key: sensitivity
+    type: int
+    default: "50"
+    summary: How strongly one area has to differ to count as different, 1 (only large changes) to 100 (small changes too).
+  - key: frames
+    type: int
+    default: "4"
+    summary: How many frames are compared at a print start, half a second apart (1 to 10). The best match counts, so a head that crosses the picture in one frame does not fail the check.
+  - key: ffmpeg
+    type: string
+    default: ffmpeg
+    summary: Name or full path of ffmpeg, which reads RTSP cameras.

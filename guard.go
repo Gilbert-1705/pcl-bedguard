@@ -1,0 +1,350 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/prusa3d/prusa-connect/sdk/busapi"
+	"github.com/prusa3d/prusa-connect/sdk/connectorapi"
+	"github.com/prusa3d/prusa-connect/sdk/deviceapi"
+	"github.com/prusa3d/prusa-connect/sdk/event"
+)
+
+// verbPause pauses the running print.
+var verbPause = string(connectorapi.Capability("core.command.pause_print"))
+
+// staleStart is how old a print start may be and still be checked. The stream
+// is not resumed after a restart, and a start the module hears late is not
+// paused: the print may have been running for a while.
+const staleStart = 2 * time.Minute
+
+// devices is the part of the host's device API the module uses.
+type devices interface {
+	List(ctx context.Context, params deviceapi.ListParams) (deviceapi.Page, error)
+	Get(ctx context.Context, params deviceapi.GetParams) (deviceapi.Device, error)
+	Command(ctx context.Context, params deviceapi.CommandParams) (deviceapi.Result, error)
+}
+
+// subscribeFunc opens the host's event stream, as busapi.Subscribe does.
+type subscribeFunc func(ctx context.Context, params busapi.SubscribeParams, onWindow func(busapi.Window) error) error
+
+// Check is one check of the bed, as the tab shows it.
+type Check struct {
+	At time.Time `json:"at"`
+	// Trigger is "print" for a print start and "test" for a check by hand.
+	Trigger string `json:"trigger"`
+	// File is the print that started, when the start named it.
+	File string `json:"file,omitempty"`
+	// Result is the comparison of the best frame, nil when none was made.
+	Result *Result `json:"result,omitempty"`
+	// Outcome is pass, fail, skipped or error.
+	Outcome string `json:"outcome"`
+	// Done is what the module did: nothing, warned or paused.
+	Done string `json:"done"`
+	// Message explains a skip, an error or a refused pause.
+	Message string `json:"message,omitempty"`
+}
+
+// Outcomes and what was done.
+const (
+	outcomePass    = "pass"
+	outcomeFail    = "fail"
+	outcomeSkipped = "skipped"
+	outcomeError   = "error"
+
+	doneNothing = "nothing"
+	doneWarned  = "warned"
+	donePaused  = "paused"
+)
+
+// guard checks the bed when a print starts.
+type guard struct {
+	settings Settings
+	camera   grabber // nil when no camera is set
+	store    pictures
+	devices  devices
+	log      *slog.Logger
+
+	mu sync.Mutex
+	// device is the printer the camera looks at, empty until it is known.
+	device string
+	last   *Check
+	// checking makes one check at a time.
+	checking sync.Mutex
+}
+
+// bind finds the printer the camera looks at from the setting printer.
+func (g *guard) bind(ctx context.Context) error {
+	page, err := g.devices.List(ctx, deviceapi.ListParams{Limit: 200})
+	if err != nil {
+		return fmt.Errorf("the printers could not be read: %w", err)
+	}
+
+	want := strings.TrimSpace(g.settings.Printer)
+
+	var found []deviceapi.Device
+
+	for _, d := range page.Items {
+		if d.Retired {
+			continue
+		}
+
+		if want == "" || d.ID == want || strings.EqualFold(d.Name, want) {
+			found = append(found, d)
+		}
+	}
+
+	switch {
+	case len(found) == 1:
+		g.mu.Lock()
+		g.device = found[0].ID
+		g.mu.Unlock()
+
+		return nil
+	case want != "":
+		return fmt.Errorf("no printer is called %q", want)
+	case len(found) == 0:
+		return errors.New("there is no printer yet")
+	default:
+		return fmt.Errorf("there are %d printers; set the printer the camera looks at in the setting printer", len(found))
+	}
+}
+
+// boundDevice is the printer the camera looks at, or "".
+func (g *guard) boundDevice() string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	return g.device
+}
+
+// lastCheck is the last check, or nil.
+func (g *guard) lastCheck() *Check {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	if g.last == nil {
+		return nil
+	}
+
+	c := *g.last
+
+	return &c
+}
+
+// run follows the starts of prints until ctx ends.
+func (g *guard) run(ctx context.Context, subscribe subscribeFunc) {
+	for ctx.Err() == nil {
+		if g.boundDevice() == "" {
+			if err := g.bind(ctx); err != nil {
+				g.log.WarnContext(ctx, "printer not bound", "problem", err.Error())
+			}
+		}
+
+		params := busapi.SubscribeParams{Types: []string{event.TypeDeviceJobStarted}}
+
+		err := subscribe(ctx, params, func(window busapi.Window) error {
+			for _, raw := range window.Events {
+				g.onEvent(ctx, raw, time.Now())
+			}
+
+			return nil
+		})
+		if err != nil && ctx.Err() == nil {
+			g.log.WarnContext(ctx, "print starts could not be followed", "problem", err.Error())
+		}
+
+		select {
+		case <-ctx.Done():
+		case <-time.After(2 * time.Second):
+		}
+	}
+}
+
+// onEvent checks the bed for one print start of the bound printer.
+func (g *guard) onEvent(ctx context.Context, raw json.RawMessage, now time.Time) {
+	var envelope event.Envelope
+	if json.Unmarshal(raw, &envelope) != nil || envelope.Type != event.TypeDeviceJobStarted {
+		return
+	}
+
+	device := deviceOf(envelope.Subject)
+	if device == "" {
+		return
+	}
+
+	if bound := g.boundDevice(); bound == "" {
+		// A printer added after the start of the module.
+		if g.bind(ctx) != nil || g.boundDevice() != device {
+			return
+		}
+	} else if bound != device {
+		return
+	}
+
+	var job event.JobStarted
+	_ = json.Unmarshal(envelope.Data, &job)
+
+	file := job.DisplayName
+	if file == "" {
+		file = job.Path
+	}
+
+	if !envelope.Time.IsZero() && now.Sub(envelope.Time) > staleStart {
+		g.record(&Check{At: now, Trigger: "print", File: file, Outcome: outcomeSkipped, Done: doneNothing,
+			Message: "the start of the print arrived too late to be checked"})
+
+		return
+	}
+
+	g.check(ctx, device, "print", file)
+}
+
+// check grabs frames, compares them with the reference and acts on a print
+// start. A check by hand ("test") never pauses.
+func (g *guard) check(ctx context.Context, device, trigger, file string) Check {
+	g.checking.Lock()
+	defer g.checking.Unlock()
+
+	c := Check{At: time.Now(), Trigger: trigger, File: file, Done: doneNothing}
+
+	defer func() { g.record(&c) }()
+
+	switch {
+	case g.settings.Action == actionOff && trigger == "print":
+		c.Outcome, c.Message = outcomeSkipped, "the check is switched off (action off)"
+
+		return c
+	case g.camera == nil:
+		c.Outcome, c.Message = outcomeSkipped, "no camera is set (camera_url)"
+
+		return c
+	}
+
+	refData, err := g.store.read(device, pictureReference)
+	if err != nil {
+		c.Outcome, c.Message = outcomeSkipped, "there is no reference picture yet; take one on the tab"
+
+		return c
+	}
+
+	opts := g.settings.compareOptions()
+
+	reference, err := thumbnail(refData, opts.Region)
+	if err != nil {
+		c.Outcome, c.Message = outcomeError, "the reference picture cannot be used: "+err.Error()
+
+		return c
+	}
+
+	frames, err := g.camera.grab(ctx, g.settings.Frames)
+	if err != nil {
+		// A camera that does not answer never pauses a print.
+		c.Outcome, c.Message = outcomeError, "the camera could not be read: "+err.Error()
+		g.log.WarnContext(ctx, "camera not read", "problem", err.Error())
+
+		return c
+	}
+
+	var (
+		best      *Result
+		bestFrame []byte
+		lastErr   error
+	)
+
+	for _, f := range frames {
+		current, err := thumbnail(f, opts.Region)
+		if err != nil {
+			lastErr = err
+
+			continue
+		}
+
+		res, err := compare(reference, current, opts)
+		if err != nil {
+			lastErr = err
+
+			continue
+		}
+
+		if best == nil || res.Changed < best.Changed {
+			best, bestFrame = &res, f
+		}
+	}
+
+	if best == nil {
+		c.Outcome, c.Message = outcomeError, "no frame could be compared: "+lastErr.Error()
+
+		return c
+	}
+
+	c.Result = best
+
+	if err := g.store.write(device, pictureLast, bestFrame); err != nil {
+		g.log.WarnContext(ctx, "last picture not stored", "problem", err.Error())
+	}
+
+	if best.Pass {
+		c.Outcome = outcomePass
+
+		return c
+	}
+
+	c.Outcome = outcomeFail
+	c.Message = fmt.Sprintf("%.1f %% of the bed differ from the reference (tolerance %d %%)", best.Changed, g.settings.Tolerance)
+
+	if trigger != "print" {
+		return c
+	}
+
+	c.Done = doneWarned
+	g.log.WarnContext(ctx, "bed check failed", "device", device, "changed_percent", best.Changed)
+
+	if g.settings.Action == actionPause {
+		result, err := g.devices.Command(ctx, deviceapi.CommandParams{ID: device, Verb: verbPause})
+
+		switch {
+		case err != nil:
+			c.Message += "; the print could not be paused: " + pauseProblem(err)
+		case !result.OK:
+			c.Message += "; the printer refused to pause: " + result.MachineReason
+		default:
+			c.Done = donePaused
+		}
+	}
+
+	return c
+}
+
+// pauseProblem says why a pause was refused in plain words.
+func pauseProblem(err error) string {
+	text := err.Error()
+	if strings.Contains(strings.ToLower(text), "forbidden") || strings.Contains(strings.ToLower(text), "denied") {
+		return "the extension may not operate this printer; allow it on the tab"
+	}
+
+	return text
+}
+
+func (g *guard) record(c *Check) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	g.last = c
+}
+
+// deviceOf reads the device id out of an event subject "device:<id>".
+func deviceOf(subject string) string {
+	kind, id, found := strings.Cut(subject, ":")
+	if !found || kind != string(event.KindDevice) {
+		return ""
+	}
+
+	return id
+}

@@ -1,0 +1,23 @@
+name: Security gates
+
+# Runs the central security workflow of the security kit (Gitleaks, Trivy,
+# Semgrep) on this repository. Pinned to a commit of the kit; Dependabot
+# proposes updates as pull requests.
+# Required check in the main ruleset: "security / Secret, dependency and SAST scans"
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    uses: Gilbert-1705/security-kit/.github/workflows/reusable-security.yml@297b145862ce812f3ed1b6f24ee78eb4ac8cc1b7 # v2.1.0
+    permissions:
+      contents: read
