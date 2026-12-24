@@ -6,6 +6,11 @@ All notable changes to this extension. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- 0.1.2: the comparison looks at colour. Up to 0.1.1 it compared brightness only
+  and did not see a part as bright as the sheet, such as orange on gold.
+
 ### Added
 
 - 0.1.1: several references for each printer (up to 12), each under the name of

@@ -6,7 +6,7 @@ Bed Guard prüft beim Druckstart mit deiner Kamera das Druckbett. Fehlt das
 Druckblech oder liegt noch etwas darauf, warnt es auf der Seite des Druckers
 oder pausiert den Druck.
 
-**Stand:** früh (0.1.1, nicht veröffentlicht). Die Schwellwerte sind mit
+**Stand:** früh (0.1.2, nicht veröffentlicht). Die Schwellwerte sind mit
 erzeugten Bildern und wenigen echten von einem CORE One geprüft. Bed Guard ist eine zusätzliche Prüfung und keine
 Garantie: Verlass dich nicht darauf, um Drucke unbeaufsichtigt zu starten.
 
@@ -25,7 +25,7 @@ Prusa Research a.s.
    Bilder im Abstand von einer halben Sekunde. Erreicht das Bett die Höhe nicht
    oder endet der Druck vorher, wird nichts geprüft.
 3. Der Bettbereich jedes Bildes wird mit jeder Referenz auf dieser Höhe
-   verglichen: beide werden auf ein kleines Graubild verkleinert, die Helligkeit
+   verglichen: beide werden auf ein kleines Farbbild verkleinert, die Helligkeit
    wird angeglichen (höchstens um den Faktor 2, damit ein fehlendes Blech nicht
    „weggerechnet“ wird), und das Bett wird in 12 × 8 Felder geteilt. Die beste
    Übereinstimmung zählt, ein Druckkopf in einem Bild lässt die Prüfung also

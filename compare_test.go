@@ -17,6 +17,7 @@ type scene struct {
 	stain     bool    // glue on the sheet, on one side only
 	satin     bool    // another sheet: smooth and darker
 	part      bool    // a part lies on the sheet
+	orange    bool    // that part is orange and as bright as the sheet
 	head      bool    // the print head hangs over the left of the bed
 	noiseSeed uint64
 }
@@ -72,7 +73,13 @@ func (s scene) jpeg(t *testing.T) []byte {
 
 			v = v*light + rng.NormFloat64()*3
 			v = min(max(v, 0), 255)
-			img.Set(x, y, color.RGBA{uint8(v), uint8(v * 0.9), uint8(v * 0.6), 255})
+			c := color.RGBA{uint8(v), uint8(v * 0.9), uint8(v * 0.6), 255}
+			if s.orange && x >= w*55/100 && x < w*65/100 && y >= h*60/100 && y < h*72/100 {
+				// 0.299 R + 0.587 G + 0.114 B is that of the sheet, about 139.
+				c = color.RGBA{235, 113, 22, 255}
+			}
+
+			img.Set(x, y, c)
 		}
 	}
 

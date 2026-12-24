@@ -117,6 +117,8 @@ that check's time, so a newer frame is never accepted unseen.
 
 ## Known limits
 
+- **Same colour as the sheet.** A part in the colour and brightness of the
+  sheet is seen only by its edges and shadow, and can be missed.
 - **More references accept more.** A bed passes when it matches any reference at
   that height. A person who accepts a picture with something on the plate makes
   that state pass; the tab shows every reference and can remove it.

@@ -191,3 +191,12 @@ func TestSheetNames(t *testing.T) {
 		}
 	}
 }
+
+func TestAPartAsBrightAsTheSheetIsSeen(t *testing.T) {
+	g, _ := newTestGuard(t, actionWarn, &fakeCamera{})
+	remember(t, g, "Gold", 40, scene{sheet: true})
+
+	if c := look(t, g, scene{sheet: true, orange: true, noiseSeed: 5}); c.Outcome != outcomeFail || c.Result.Changed < 3 {
+		t.Fatalf("an orange part on the gold sheet = %+v", c.Result)
+	}
+}

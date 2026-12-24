@@ -6,7 +6,7 @@ Bed Guard checks the print bed with your camera when a print starts. When the
 print sheet is missing or something is still lying on it, it warns you on the
 printer's page or pauses the print.
 
-**Status:** early (0.1.1, not released). Thresholds are tested with synthetic
+**Status:** early (0.1.2, not released). Thresholds are tested with synthetic
 pictures and a few real ones from one CORE One. Bed Guard is an extra check and no guarantee: do not rely on it
 to start prints unattended.
 
@@ -25,7 +25,7 @@ Prusa Research a.s.
    Then it reads a few frames from the camera, half a second apart. If the bed
    does not reach that height, or the print ends first, nothing is checked.
 3. It compares the bed region of each frame with every reference taken at that
-   height: both are scaled down to a small grey picture, the brightness is
+   height: both are scaled down to a small colour picture, the brightness is
    matched (at most by a factor of 2, so a missing sheet is not "corrected
    away"), and the bed is cut into 12 × 8 cells. The best match counts, so a
    head that crosses one frame does not fail the check. It also **names the
@@ -109,7 +109,7 @@ make release   # release/bedguard/ and release/bedguard-<version>.tar.gz
 Install from a release folder:
 
 ```sh
-prusa-connect module add github.com/gilbert-1705/pcl-bedguard@0.1.1 -from release/bedguard -approve
+prusa-connect module add github.com/gilbert-1705/pcl-bedguard@0.1.2 -from release/bedguard -approve
 ```
 
 ## License

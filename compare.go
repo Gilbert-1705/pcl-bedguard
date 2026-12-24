@@ -4,15 +4,16 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"image"
 	"image/jpeg"
 	"math"
 	"slices"
 )
 
-// The bed is compared as a small grey picture, thumbW × thumbH pixels, cut
+// The bed is compared as a small colour picture, thumbW × thumbH pixels, cut
 // into gridW × gridH cells. A cell differs from the reference when its pixels
-// differ by more than CellThreshold brightness steps (0..255) on average.
+// differ by more than CellThreshold steps (0..255) on average, in the colour
+// channel that differs most: an orange part is as bright as a gold sheet, so
+// brightness alone would not see it.
 // Before that, the current picture is brought to the mean brightness of the
 // reference, so a dimmer or brighter chamber light does not fail the check.
 // That correction is limited to the factor maxGain either way: a missing
@@ -32,6 +33,11 @@ const scoreCells = 4
 
 // maxGain is the largest brightness correction, as a factor either way.
 const maxGain = 2.0
+
+// maxTint is how much further one colour channel may be corrected than the
+// brightness, as a factor either way. It takes out a small change of the
+// camera's white balance.
+const maxTint = 1.1
 
 // maxPixels bounds the pictures decoded: 8192 × 8192.
 const maxPixels = 8192 * 8192
@@ -68,15 +74,16 @@ var (
 	errSizeChange = errors.New("the picture has another shape than the reference; take the reference again")
 )
 
-// thumb is the grey picture of the bed region.
+// thumb is the small picture of the bed region.
 type thumb struct {
-	px     [thumbW * thumbH]float64
-	mean   float64 // mean brightness, 0..255
-	aspect float64 // width / height of the source picture
+	px     [thumbW * thumbH][3]float64 // red, green, blue, 0..255
+	mean   float64                     // mean brightness, 0..255
+	tint   [3]float64                  // mean of each channel
+	aspect float64                     // width / height of the source picture
 }
 
 // thumbnail decodes a JPEG, cuts out region and scales it to thumbW × thumbH
-// grey pixels by averaging.
+// pixels by averaging.
 func thumbnail(data []byte, region rect) (*thumb, error) {
 	config, err := jpeg.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
@@ -105,7 +112,7 @@ func thumbnail(data []byte, region rect) (*thumb, error) {
 	t := &thumb{aspect: float64(b.Dx()) / float64(b.Dy())}
 
 	var (
-		sums   [thumbW * thumbH]float64
+		sums   [thumbW * thumbH][3]float64
 		counts [thumbW * thumbH]int
 	)
 
@@ -114,26 +121,30 @@ func thumbnail(data []byte, region rect) (*thumb, error) {
 		ty := (y - y0) * thumbH / (y1 - y0)
 		for x := x0; x < x1; x += 2 {
 			tx := (x - x0) * thumbW / (x1 - x0)
-			sums[ty*thumbW+tx] += luma(img, x, y)
-			counts[ty*thumbW+tx]++
+			i := ty*thumbW + tx
+			r, g, b, _ := img.At(x, y).RGBA()
+			sums[i][0] += float64(r) / 257
+			sums[i][1] += float64(g) / 257
+			sums[i][2] += float64(b) / 257
+			counts[i]++
 		}
 	}
-
-	var mean float64
 
 	for i := range sums {
-		if counts[i] > 0 {
-			t.px[i] = sums[i] / float64(counts[i])
-		}
+		for c := range 3 {
+			if counts[i] > 0 {
+				t.px[i][c] = sums[i][c] / float64(counts[i])
+			}
 
-		mean += t.px[i]
+			t.tint[c] += t.px[i][c] / float64(len(t.px))
+		}
 	}
 
-	mean /= float64(len(t.px))
+	mean := luma(t.tint)
 
 	var variance float64
 	for _, v := range t.px {
-		variance += (v - mean) * (v - mean)
+		variance += (luma(v) - mean) * (luma(v) - mean)
 	}
 
 	// A covered or switched-off camera gives one even colour.
@@ -146,11 +157,17 @@ func thumbnail(data []byte, region rect) (*thumb, error) {
 	return t, nil
 }
 
-// luma is the brightness of one pixel on a 0..255 scale.
-func luma(img image.Image, x, y int) float64 {
-	r, g, b, _ := img.At(x, y).RGBA()
+// luma is the brightness of a colour on the same 0..255 scale.
+func luma(c [3]float64) float64 { return 0.299*c[0] + 0.587*c[1] + 0.114*c[2] }
 
-	return (0.299*float64(r) + 0.587*float64(g) + 0.114*float64(b)) / 257
+// difference is how far two pixels are apart in the channel that differs most.
+func difference(reference, current, gains [3]float64) float64 {
+	var most float64
+	for c := range 3 {
+		most = max(most, math.Abs(reference[c]-gains[c]*current[c]))
+	}
+
+	return most
 }
 
 // compare measures how much of the bed in current differs from reference.
@@ -164,13 +181,18 @@ func compare(reference, current *thumb, opts compareOptions) (Result, error) {
 	means := make([]float64, 0, gridW*gridH)
 	gain := min(max(reference.mean/current.mean, 1/maxGain), maxGain)
 
+	var gains [3]float64
+	for c := range 3 {
+		gains[c] = min(max(reference.tint[c]/max(current.tint[c], 1), gain/maxTint), gain*maxTint)
+	}
+
 	for gy := range gridH {
 		for gx := range gridW {
 			var sum float64
 
 			for y := gy * cellH; y < (gy+1)*cellH; y++ {
 				for x := gx * cellW; x < (gx+1)*cellW; x++ {
-					sum += math.Abs(reference.px[y*thumbW+x] - gain*current.px[y*thumbW+x])
+					sum += difference(reference.px[y*thumbW+x], current.px[y*thumbW+x], gains)
 				}
 			}
 
