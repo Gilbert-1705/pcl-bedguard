@@ -6,7 +6,7 @@ Bed Guard checks the print bed with your camera when a print starts. When the
 print sheet is missing or something is still lying on it, it warns you on the
 printer's page or pauses the print.
 
-**Status:** early (0.1.2, not released). Thresholds are tested with synthetic
+**Status:** early (0.1.3, not released). Thresholds are tested with synthetic
 pictures and a few real ones from one CORE One. Bed Guard is an extra check and no guarantee: do not rely on it
 to start prints unattended.
 
@@ -57,12 +57,19 @@ heats up.
      camera account that can only view the stream.
    - `printer`: name or ID of the printer the camera looks at (empty with a
      single printer).
-3. On the printer's **Bed Guard** tab: put the sheet on, clear the plate, type
-   the sheet's name. On a CORE One press **Move the bed and take a reference**:
+3. On the printer's **Bed Guard** tab: put the sheet on, clear the plate. On a CORE One press **Move the bed and take a reference**:
    after you confirm that the plate is clear, the printer homes and lowers the
    bed to Z 40. On other printers move the bed to the height where it waits
    after a print starts, then **Take reference**. Repeat for every sheet, up to
-   12 pictures. **Check now** compares at once and never pauses.
+   12 pictures.
+
+   **Names:** with the Buddy3D camera in its own mount on a CORE One, Bed Guard
+   reads which Prusa sheet it is (Smooth PEI, Textured, Satin, PP, PA Nylon)
+   from the print along its rear edge and names it. When a sheet of that type
+   is there already and this one looks different, it asks: the same sheet
+   turned around, or a new one ("Textured 2"). A worn print, the HighTemp and
+   Decor sheets, sheets of other makers and other printers get "Sheet 1",
+   "Sheet 2" or the name you type. Sheets can be renamed. **Check now** compares at once and never pauses.
 
    A failed check that was a false alarm can be kept as another reference with
    one click. Look at the picture first: what you accept passes from then on.
@@ -109,7 +116,7 @@ make release   # release/bedguard/ and release/bedguard-<version>.tar.gz
 Install from a release folder:
 
 ```sh
-prusa-connect module add github.com/gilbert-1705/pcl-bedguard@0.1.2 -from release/bedguard -approve
+prusa-connect module add github.com/gilbert-1705/pcl-bedguard@0.1.3 -from release/bedguard -approve
 ```
 
 ## License

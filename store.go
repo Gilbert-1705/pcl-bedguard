@@ -10,7 +10,7 @@ import (
 
 // pictures keeps the references and the last checked frame of each printer in
 // the data directory, as <data>/<device id>/reference-<id>.jpg with
-// references.json (references.go), and last.jpg. reference.jpg is the single
+// references.json (references.go), last.jpg, and next.jpg of the last look. reference.jpg is the single
 // reference of 0.1.0.
 type pictures struct {
 	dir string
@@ -20,6 +20,7 @@ type pictures struct {
 const (
 	pictureReference = "reference"
 	pictureLast      = "last"
+	pictureNext      = "next" // of the last look (references.go)
 )
 
 // validDevice is what a device id may look like before it names a folder.
@@ -32,7 +33,7 @@ func (p pictures) path(device, which string) (string, error) {
 		return "", errBadDevice
 	}
 
-	if which != pictureReference && which != pictureLast {
+	if which != pictureReference && which != pictureLast && which != pictureNext {
 		return "", fmt.Errorf("no picture %q", which)
 	}
 

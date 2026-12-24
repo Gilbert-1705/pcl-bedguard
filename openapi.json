@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "bedguard",
-    "version": "0.1.2",
+    "version": "0.1.3",
     "description": "The routes of the Bed Guard module. Every path is relative to the mount the host assigns. The host takes view_resource on the module's instance before a GET and operate_resource before any other method. A person sees a printer's pictures and checks only when they may observe it, and takes, removes or tests its reference only when they may operate it."
   },
   "paths": {
@@ -83,7 +83,8 @@
               "type": "string",
               "enum": [
                 "reference",
-                "last"
+                "last",
+                "next"
               ]
             }
           },
@@ -144,14 +145,14 @@
             }
           }
         },
-        "description": "A JPEG of one reference picture of the printer (id), or of the frame that matched best in its last check, as the camera sent it."
+        "description": "A JPEG of one reference picture of the printer (id), of the frame that matched best in its last check, or of the last look (next), as the camera sent it."
       }
     },
     "/reference": {
       "post": {
         "operationId": "take-reference",
         "summary": "Stores one more reference picture of the empty bed",
-        "description": "Reads one frame from the camera and stores it as a reference of the sheet name, with the bed height the printer reports. A print start is checked once the bed stands at that height. With check, the frame of the last check is stored instead, if that check is still the last one.",
+        "description": "Reads one frame from the camera and stores it as a reference of the sheet name, with the bed height the printer reports. A print start is checked once the bed stands at that height. With check, the picture of the last look or check is stored instead, if it is still the last one. The type of a Prusa sheet is read from the picture and stored with it.",
         "parameters": [
           {
             "name": "device",
@@ -178,7 +179,7 @@
             "name": "check",
             "in": "query",
             "required": false,
-            "description": "The time (at) of the last check, to keep its frame.",
+            "description": "The time (at) of the last look or check, to keep its picture.",
             "schema": {
               "type": "string",
               "format": "date-time"
@@ -381,6 +382,178 @@
           },
           "403": {
             "description": "The person may not do this on the printer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/look": {
+      "post": {
+        "operationId": "look",
+        "summary": "Takes one picture and says which sheet is on the bed",
+        "description": "Reads one frame from the camera and answers its time (at), the bed height, the type read from the print of a Prusa sheet, and whether the bed matches a reference already. Nothing becomes a reference; POST /reference with check keeps the picture.",
+        "parameters": [
+          {
+            "name": "device",
+            "in": "query",
+            "required": true,
+            "description": "The printer's id.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the picture shows.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No camera is set or it does not look at this printer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "device names no printer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this on the printer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The frame cannot be used.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The camera could not be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rename": {
+      "post": {
+        "operationId": "rename-sheet",
+        "summary": "Renames a sheet",
+        "description": "Gives all references with the name from the name to.",
+        "parameters": [
+          {
+            "name": "device",
+            "in": "query",
+            "required": true,
+            "description": "The printer's id.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "The present name; empty for references without one.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "description": "The new name, 1 to 40 characters.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The status with the new name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "device names no printer or to is not a valid name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this on the printer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No reference has that name.",
             "content": {
               "application/json": {
                 "schema": {

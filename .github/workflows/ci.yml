@@ -80,8 +80,8 @@ jobs:
       - name: Type check
         run: make check
 
-      - name: Test the bed drive
-        run: node --test ui/src/position.test.ts
+      - name: Test the bed drive and the names
+        run: node --test ui/src/position.test.ts ui/src/naming.test.ts
 
       - name: Build the bundle
         run: make ui-build

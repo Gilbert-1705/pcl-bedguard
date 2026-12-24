@@ -6,7 +6,7 @@ Bed Guard prüft beim Druckstart mit deiner Kamera das Druckbett. Fehlt das
 Druckblech oder liegt noch etwas darauf, warnt es auf der Seite des Druckers
 oder pausiert den Druck.
 
-**Stand:** früh (0.1.2, nicht veröffentlicht). Die Schwellwerte sind mit
+**Stand:** früh (0.1.3, nicht veröffentlicht). Die Schwellwerte sind mit
 erzeugten Bildern und wenigen echten von einem CORE One geprüft. Bed Guard ist eine zusätzliche Prüfung und keine
 Garantie: Verlass dich nicht darauf, um Drucke unbeaufsichtigt zu starten.
 
@@ -58,12 +58,20 @@ während der Drucker aufheizt.
      ein Kamera-Konto, das nur den Strom sehen darf.
    - `printer`: Name oder ID des Druckers, auf den die Kamera schaut (bei nur
      einem Drucker leer lassen).
-3. Im Tab **Bed Guard** des Druckers: Blech auflegen, Platte freiräumen, Namen
-   des Blechs eintragen. Beim CORE One **Bett anfahren und Referenz aufnehmen**
+3. Im Tab **Bed Guard** des Druckers: Blech auflegen, Platte freiräumen.
+   Beim CORE One **Bett anfahren und Referenz aufnehmen**
    wählen: Nach der Bestätigung, dass die Platte frei ist, referenziert der
    Drucker und senkt das Bett auf Z 40. Bei anderen Druckern das Bett auf die
    Höhe fahren, auf der es nach dem Druckstart wartet, dann **Referenz
-   aufnehmen**. Für jedes Blech wiederholen, bis zu 12 Bilder. **Jetzt prüfen**
+   aufnehmen**. Für jedes Blech wiederholen, bis zu 12 Bilder.
+
+   **Namen:** Mit der Buddy3D in ihrer eigenen Halterung am CORE One liest Bed
+   Guard am Aufdruck der Hinterkante, welches Prusa-Blech es ist (Glatt PEI,
+   Texturiert, Satiniert, PP, PA Nylon), und benennt es. Gibt es schon ein Blech
+   dieses Typs und dieses sieht anders aus, fragt es nach: dasselbe Blech
+   gedreht oder ein neues („Texturiert 2“). Abgenutzter Aufdruck, HighTemp- und
+   Decor-Bleche, Bleche anderer Hersteller und andere Drucker bekommen „Blech
+   1“, „Blech 2“ oder den Namen, den du eintippst. Umbenennen geht jederzeit. **Jetzt prüfen**
    vergleicht sofort und pausiert nie.
 
    Ein Fehlalarm lässt sich mit einem Klick als weitere Referenz merken. Vorher

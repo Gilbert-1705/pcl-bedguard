@@ -21,6 +21,19 @@ export interface Result {
   pass: boolean;
 }
 
+/** The sheets whose print the module reads. */
+export type SheetType = 'smooth' | 'textured' | 'satin' | 'pp' | 'pa';
+
+/** One picture that may become a reference. */
+export interface Look {
+  at: string;
+  z?: number;
+  type?: SheetType;
+  /** The bed matches a reference already; sheet is its name. */
+  known: boolean;
+  sheet?: string;
+}
+
 /** One stored reference picture. */
 export interface Reference {
   id: string;
@@ -29,6 +42,8 @@ export interface Reference {
   /** Bed height it was taken at, when the printer reported one. */
   z?: number;
   at: string;
+  /** What the print of the sheet says; absent when it cannot be read. */
+  type?: SheetType;
 }
 
 /** One check of the bed. */
@@ -44,6 +59,8 @@ export interface Check {
   /** The sheet that matched; sheet_sure is absent when another looks alike. */
   sheet?: string;
   sheet_sure?: boolean;
+  /** What the print of the sheet says, also when nothing matched. */
+  type?: SheetType;
   done: 'nothing' | 'warned' | 'paused';
   message?: string;
 }
@@ -105,14 +122,24 @@ const ask = async (
 export const readStatus = async (deviceId: string, signal?: AbortSignal): Promise<Status> =>
   (await (await ask('/status', deviceId, 'GET', signal)).json()) as Status;
 
-/** Takes a picture now and stores it as a reference of the sheet name. */
-export const takeReference = async (deviceId: string, name: string): Promise<Status> =>
+/** Takes a picture now and says what is on it; nothing becomes a reference yet. */
+export const look = async (deviceId: string): Promise<Look> =>
+  (await (await ask('/look', deviceId, 'POST')).json()) as Look;
+
+/** Gives all pictures of the sheet `from` the name `to`. */
+export const renameSheet = async (deviceId: string, from: string, to: string): Promise<Status> =>
   (await (
-    await ask('/reference', deviceId, 'POST', undefined, `&name=${encodeURIComponent(name)}`)
+    await ask(
+      '/rename',
+      deviceId,
+      'POST',
+      undefined,
+      `&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+    )
   ).json()) as Status;
 
-/** Stores the frame of the check seen at `at` as a reference of the sheet name. */
-export const acceptCheck = async (deviceId: string, name: string, at: string): Promise<Status> =>
+/** Stores the picture of the look or check seen at `at` as a reference of the sheet name. */
+export const keepPicture = async (deviceId: string, name: string, at: string): Promise<Status> =>
   (await (
     await ask(
       '/reference',
@@ -131,9 +158,9 @@ export const removeReference = async (deviceId: string, id: string): Promise<Sta
 export const testNow = async (deviceId: string): Promise<Check> =>
   (await (await ask('/test', deviceId, 'POST')).json()) as Check;
 
-/** The address of the last checked frame; stamp keeps the browser from caching it. */
-export const lastPictureUrl = (deviceId: string, stamp: number): string =>
-  route('/picture', deviceId, `&which=last&t=${stamp}`);
+/** The address of the last checked frame, or of the last look; stamp keeps the browser from caching it. */
+export const pictureUrl = (deviceId: string, which: 'last' | 'next', stamp: number | string): string =>
+  route('/picture', deviceId, `&which=${which}&t=${encodeURIComponent(stamp)}`);
 
 /** The address of a reference picture. */
 export const referencePictureUrl = (deviceId: string, id: string): string =>

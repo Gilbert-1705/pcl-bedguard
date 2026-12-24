@@ -11,20 +11,23 @@
   import { onMount } from 'svelte';
 
   import {
-    acceptCheck,
     type Check,
-    lastPictureUrl,
+    keepPicture,
+    look,
+    pictureUrl,
     readStatus,
     type Reference,
     referencePictureUrl,
+    renameSheet,
+    type SheetType,
     removeReference,
     type Status,
-    takeReference,
     testNow,
   } from '../api';
   import { allowPause, disallowPause, mayAllow } from '../grants';
   import { heldHost } from '../host';
   import { machineOf } from '../machine';
+  import { decide, type Seen, suggestion, type Words } from '../naming';
   import { CHECK_HEIGHT_MM, drivesItself, driveToCheckHeight, type Phase, PositionError } from '../position';
 
   interface Props {
@@ -43,9 +46,13 @@
   let message = $state('');
   let failed = $state(false);
   let stamp = $state(Date.now());
-  /** The sheet the next reference shows, as typed; empty takes a suggestion. */
+  /** The sheet the next reference shows, as typed; empty finds a name. */
   let typed = $state('');
   let confirming = $state(false);
+  /** A picture whose sheet only the person can tell. */
+  let question = $state.raw<
+    { at: string; which: 'last' | 'next'; type: SheetType | undefined; same: string[]; fresh: string } | undefined
+  >(undefined);
   let phase = $state<Phase | undefined>(undefined);
   /** This printer can be brought to the height of the check from here. */
   let drives = $state(false);
@@ -53,7 +60,7 @@
   const left = new AbortController();
 
   const names = $derived([...new Set((status?.references ?? []).map((r) => r.name).filter((n) => n !== ''))]);
-  const sheet = $derived(typed.trim() === '' ? (names[0] ?? t('tab.sheetDefault')) : typed.trim());
+  const words: Words = { type: (type) => t(`tab.type.${type}`), sheet: t('tab.sheet') };
 
   const fail = (key: string, error: unknown): void => {
     failed = true;
@@ -96,13 +103,13 @@
     };
   });
 
-  const act = async (work: () => Promise<void>, done: string, failedKey: string): Promise<void> => {
+  /** Runs work and shows done, or the text work answers instead. */
+  const act = async (work: () => Promise<string | void>, done: string, failedKey: string): Promise<void> => {
     busy = true;
     message = '';
     failed = false;
     try {
-      await work();
-      message = t(done);
+      message = (await work()) ?? t(done);
     } catch (error) {
       fail(failedKey, error);
     } finally {
@@ -110,13 +117,49 @@
     }
   };
 
+  /** Keeps a picture under the typed or a found name, or asks which sheet it is. */
+  const settle = async (seen: Seen, at: string, which: 'last' | 'next'): Promise<string | void> => {
+    const next = decide(seen, status?.references ?? [], typed, words);
+    if (next.kind === 'known') return t('tab.knownSheet', { name: next.name });
+    if (next.kind === 'ask') {
+      question = { at, which, type: seen.type, same: next.same, fresh: next.fresh };
+
+      return t('tab.asking');
+    }
+
+    return keep(next.name, at);
+  };
+
+  const keep = async (name: string, at: string): Promise<string> => {
+    take(await keepPicture(deviceId, name, at));
+    question = undefined;
+    typed = '';
+
+    return t('tab.referenceTaken', { name });
+  };
+
+  const lookAndSettle = async (): Promise<string | void> => {
+    const seen = await look(deviceId);
+
+    return settle(seen, seen.at, 'next');
+  };
+
+  const answer = (name: string): Promise<void> => {
+    const at = question?.at ?? '';
+
+    return act(() => keep(name, at), 'tab.reading', 'tab.referenceFailed');
+  };
+
   /** Takes the reference where the bed stands now. */
-  const reference = (): Promise<void> =>
-    act(async () => take(await takeReference(deviceId, sheet)), 'tab.referenceTaken', 'tab.referenceFailed');
+  const reference = (): Promise<void> => {
+    question = undefined;
+
+    return act(lookAndSettle, 'tab.reading', 'tab.referenceFailed');
+  };
 
   /** Homes the printer, lowers the bed to the height of the check, then takes it. */
   const driveAndTake = async (): Promise<void> => {
-    const name = sheet;
+    question = undefined;
     await act(
       async () => {
         try {
@@ -129,15 +172,35 @@
         } finally {
           phase = undefined;
         }
-        take(await takeReference(deviceId, name));
+
+        return lookAndSettle();
       },
-      'tab.referenceTaken',
+      'tab.reading',
       'tab.referenceFailed',
     );
   };
 
-  const accept = (at: string): Promise<void> =>
-    act(async () => take(await acceptCheck(deviceId, sheet, at)), 'tab.accepted', 'tab.referenceFailed');
+  /** The person says a failed check was a false alarm. */
+  const accept = (c: Check): Promise<void> =>
+    act(() => settle({ type: c.type, known: false }, c.at, 'last'), 'tab.reading', 'tab.referenceFailed');
+
+  const rename = (from: string, to: string): Promise<void> =>
+    act(
+      async () => {
+        take(await renameSheet(deviceId, from, to));
+        typed = '';
+      },
+      'tab.renamed',
+      'tab.referenceFailed',
+    );
+
+  /** The name a reference can take: the typed one, or its type for a bare number. */
+  const renameTo = (r: Reference): string | undefined => {
+    const wanted = typed.trim();
+    if (wanted !== '') return wanted === r.name ? undefined : wanted;
+
+    return suggestion(r, status?.references ?? [], words);
+  };
 
   const forget = (id: string): Promise<void> =>
     act(async () => take(await removeReference(deviceId, id)), 'tab.referenceRemoved', 'tab.referenceFailed');
@@ -235,13 +298,27 @@
                 ></div>
               </div>
               <span class="font-medium break-words">{r.name || t('tab.unnamed')}</span>
+              {#if r.type}
+                <span class="text-xs text-muted-foreground">{t('tab.readType', { type: t(`tab.type.${r.type}`) })}</span>
+              {/if}
               <span class="text-xs text-muted-foreground">
                 {formatDateTime(r.at)}{r.z === undefined ? '' : ` · Z ${r.z.toFixed(1)} mm`}
               </span>
               {#if wrongHeight(r)}
                 <span class="text-xs text-destructive">{t('tab.wrongHeight', { z: CHECK_HEIGHT_MM })}</span>
               {/if}
-              <div>
+              <div class="flex flex-wrap gap-1">
+                {#if renameTo(r)}
+                  <Button
+                    type="button"
+                    size="md"
+                    variant="secondary"
+                    disabled={busy}
+                    onclick={() => void rename(r.name, renameTo(r) ?? '')}
+                  >
+                    {t('tab.renameTo', { name: renameTo(r) ?? '' })}
+                  </Button>
+                {/if}
                 <Button type="button" size="md" variant="ghost" disabled={busy} onclick={() => void forget(r.id)}>
                   {t('tab.remove')}
                 </Button>
@@ -258,7 +335,7 @@
           type="text"
           maxlength="40"
           list={`bedguard-sheets-${deviceId}`}
-          placeholder={sheet}
+          placeholder={t('tab.sheetAuto')}
           disabled={busy}
           bind:value={typed}
         />
@@ -291,6 +368,34 @@
           </Button>
         {/if}
       </div>
+      {#if question}
+        <div class="flex flex-col gap-2 rounded-sm border border-primary p-3" data-part="question">
+          <p class="font-medium">
+            {question.type
+              ? t('tab.askType', { type: t(`tab.type.${question.type}`) })
+              : t('tab.askUnread')}
+          </p>
+          <img
+            class="block w-full max-w-md rounded-sm"
+            src={pictureUrl(deviceId, question.which, question.at)}
+            alt={t('tab.nextAlt')}
+          />
+          <p class="text-xs text-muted-foreground">{t('tab.askHint')}</p>
+          <div class="flex flex-wrap gap-2">
+            {#each question.same as name (name)}
+              <Button type="button" size="md" variant="secondary" disabled={busy} onclick={() => void answer(name)}>
+                {t('tab.askSame', { name })}
+              </Button>
+            {/each}
+            <Button type="button" size="md" variant="secondary" disabled={busy} onclick={() => void answer(question?.fresh ?? '')}>
+              {t('tab.askNew', { name: question.fresh })}
+            </Button>
+            <Button type="button" size="md" variant="ghost" disabled={busy} onclick={() => (question = undefined)}>
+              {t('tab.askNothing')}
+            </Button>
+          </div>
+        </div>
+      {/if}
       {#if phase}
         <p role="status">{t(`tab.phase.${phase}`, { z: CHECK_HEIGHT_MM })}</p>
       {/if}
@@ -321,6 +426,11 @@
             {t(check.sheet_sure ? 'tab.sheetFound' : 'tab.sheetUnsure', { name: check.sheet })}
           </p>
         {/if}
+        {#if !check.sheet && check.type}
+          <p class="font-medium" data-part="type">
+            {t(check.outcome === 'fail' ? 'tab.typeNoMatch' : 'tab.readType', { type: t(`tab.type.${check.type}`) })}
+          </p>
+        {/if}
         <p class="text-xs text-muted-foreground">
           {formatDateTime(check.at)}{check.file ? ` · ${check.file}` : ''}{check.z !== undefined
             ? ` · Z ${check.z.toFixed(1)} mm`
@@ -331,7 +441,7 @@
         {/if}
         {#if check.result}
           <div class="relative w-full max-w-xl">
-            <img class="block w-full rounded-sm" src={lastPictureUrl(deviceId, stamp)} alt={t('tab.lastAlt')} />
+            <img class="block w-full rounded-sm" src={pictureUrl(deviceId, 'last', stamp)} alt={t('tab.lastAlt')} />
             {#each boxes as b, i (i)}
               <div
                 class="absolute bg-destructive/40 outline outline-1 outline-destructive"
@@ -347,9 +457,9 @@
                 size="md"
                 variant="secondary"
                 disabled={busy}
-                onclick={() => check && void accept(check.at)}
+                onclick={() => check && void accept(check)}
               >
-                {t('tab.accept', { name: sheet })}
+                {t('tab.accept')}
               </Button>
             </div>
           {/if}

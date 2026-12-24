@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -39,6 +40,10 @@ type reference struct {
 	// Z is the bed height it was taken at, nil when the printer reported none.
 	Z  *float64  `json:"z,omitempty"`
 	At time.Time `json:"at"`
+	// Type is what the print of the sheet says (label.go), "" when it cannot
+	// be read. Read is false until that was tried.
+	Type string `json:"type,omitempty"`
+	Read bool   `json:"read,omitempty"`
 }
 
 var (
@@ -48,7 +53,9 @@ var (
 	errNoReference    = errors.New("there is no such reference")
 	errTooMany        = fmt.Errorf("there are %d references already; remove one first", maxReferences)
 	errBadName        = fmt.Errorf("the name of the sheet has to be 1 to %d printable characters", maxNameLength)
-	errNothingToStore = errors.New("that check is not the last one any more, or it has no picture; check again")
+	errCamera         = errors.New("the camera could not be read")
+	errUnusable       = errors.New("the picture cannot be used as a reference")
+	errNothingToStore = errors.New("that picture is not the last one any more; take it again")
 )
 
 // sheetName cleans a name a person typed.
@@ -105,7 +112,31 @@ func (p pictures) references(device string) ([]reference, error) {
 		return nil, fmt.Errorf("references.json cannot be read: %w", err)
 	}
 
-	return refs, nil
+	return p.readTypes(device, refs)
+}
+
+// readTypes reads the print on references stored before 0.1.3, once.
+func (p pictures) readTypes(device string, refs []reference) ([]reference, error) {
+	changed := false
+
+	for i := range refs {
+		if refs[i].Read {
+			continue
+		}
+
+		data, err := p.readReference(device, refs[i].ID)
+		if err != nil {
+			continue
+		}
+
+		refs[i].Type, refs[i].Read, changed = readLabel(data, refs[i].Z), true, true
+	}
+
+	if !changed {
+		return refs, nil
+	}
+
+	return refs, p.writeIndex(device, refs)
 }
 
 func (p pictures) takeOver(device string) ([]reference, error) {
@@ -150,6 +181,7 @@ func (p pictures) addReference(device string, refs []reference, r reference, dat
 	}
 
 	r.ID = hex.EncodeToString(id[:])
+	r.Type, r.Read = readLabel(data, r.Z), true
 
 	file, err := p.referencePath(device, r.ID)
 	if err != nil {
@@ -253,12 +285,103 @@ func (g *guard) remember(device string, r reference, data []byte) error {
 	return err
 }
 
-// rememberLast stores the frame of the last check as a reference: a person
-// looked at it and says the bed is fine. at names the check the person saw,
-// so a newer one is never taken unseen.
+// Look is one picture of the bed that a person may keep as a reference.
+type Look struct {
+	At time.Time `json:"at"`
+	Z  *float64  `json:"z,omitempty"`
+	// Type is what the print of the sheet says, "" when it cannot be read.
+	Type string `json:"type,omitempty"`
+	// Known is true when the bed matches a reference already, Sheet its name.
+	Known bool   `json:"known"`
+	Sheet string `json:"sheet,omitempty"`
+
+	device string
+}
+
+// lookAt takes one picture, says what is on it and keeps it until the next.
+func (g *guard) lookAt(ctx context.Context, device string) (Look, error) {
+	g.checking.Lock()
+	defer g.checking.Unlock()
+
+	g.defaults()
+
+	frames, err := g.camera.grab(ctx, 1)
+	if err != nil {
+		return Look{}, fmt.Errorf("%w: %w", errCamera, err)
+	}
+
+	if _, err = thumbnail(frames[0], g.settings.region); err != nil {
+		return Look{}, fmt.Errorf("%w: %w", errUnusable, err)
+	}
+
+	l := Look{At: g.now().UTC(), device: device}
+	if z, _, err := bedHeight(ctx, g.devices, device); err == nil {
+		l.Z = &z
+	}
+
+	l.Type = readLabel(frames[0], l.Z)
+
+	if refs, sameHeight := comparableAt(g.references(device), l.Z); sameHeight && len(refs) > 0 {
+		if found, err := g.bestMatch(device, refs, frames, g.settings.compareOptions()); err == nil && found[0].result.Pass {
+			l.Known, l.Sheet = true, found[0].ref.Name
+		}
+	}
+
+	if err = g.store.write(device, pictureNext, frames[0]); err != nil {
+		return Look{}, err
+	}
+
+	g.mu.Lock()
+	g.looked = &l
+	g.mu.Unlock()
+
+	return l, nil
+}
+
+// rename gives every reference of the sheet from the name to.
+func (g *guard) rename(device, from, to string) error {
+	g.refs.Lock()
+	defer g.refs.Unlock()
+
+	refs, err := g.store.references(device)
+	if err != nil {
+		return err
+	}
+
+	found := false
+
+	for i := range refs {
+		if refs[i].Name == from {
+			refs[i].Name, found = to, true
+		}
+	}
+
+	if !found {
+		return errNoReference
+	}
+
+	return g.store.writeIndex(device, refs)
+}
+
+// rememberLast stores the picture of the last look or the last check as a
+// reference: a person saw it and says the bed is fine. at names what the
+// person saw, so a newer picture is never taken unseen.
 func (g *guard) rememberLast(device, name string, at time.Time) error {
 	g.checking.Lock()
 	defer g.checking.Unlock()
+
+	g.mu.Lock()
+	looked := g.looked
+	g.mu.Unlock()
+
+	if looked != nil && looked.device == device && looked.At.Equal(at) {
+		data, err := g.store.read(device, pictureNext)
+		if err != nil {
+			return errNothingToStore
+		}
+
+		return g.remember(device, reference{Name: name, Z: looked.Z, At: looked.At}, data)
+	}
 
 	last := g.lastCheck()
 	if last == nil || last.Result == nil || !last.At.Equal(at) || g.boundDevice() != device {

@@ -92,8 +92,8 @@ differed, never the address or the credentials.
 
 In its own data directory, per printer: up to 12 `reference-<id>.jpg` (taken or
 accepted by a person who may operate the printer), `references.json` with the
-sheet name, height and time of each, and `last.jpg` (the frame of the last
-check), each written atomically with mode 0600 into a folder named after the checked
+sheet name, type, height and time of each, `last.jpg` (the frame of the last
+check) and `next.jpg` (the last picture taken for a reference), each written atomically with mode 0600 into a folder named after the checked
 device id (`store.go`, pattern `^[A-Za-z0-9_-]{1,128}$`; reference ids are random and
 match `^[0-9a-f]{8}$`, sheet names never become part of a path). The pictures show the
 print bed and whatever else the camera sees.
@@ -107,16 +107,19 @@ The host takes `view_resource` on the instance before a GET and
 | Route | Needs on the printer |
 |---|---|
 | `GET /status`, `GET /picture` | observe |
-| `POST /reference`, `DELETE /reference`, `POST /test` | operate |
+| `POST /look`, `POST /reference`, `DELETE /reference`, `POST /rename`, `POST /test` | operate |
 
 `GET /picture` answers only files that start like a JPEG, as `image/jpeg` with
 `nosniff`. `POST /reference` and `POST /test` read the camera only for the
 printer it looks at (setting `printer`), otherwise 409. `POST /reference` with
-`check` keeps the frame of the last check without reading the camera; it needs
-that check's time, so a newer frame is never accepted unseen.
+`check` keeps the picture of the last look or check without reading the camera;
+it needs its time, so a newer frame is never accepted unseen.
 
 ## Known limits
 
+- **The print names a sheet, it does not clear the bed.** The type read from the
+  sheet (`label.go`) is shown and used for names only. Whether a check passes
+  is decided by the comparison with the references alone.
 - **Same colour as the sheet.** A part in the colour and brightness of the
   sheet is seen only by its edges and shadow, and can be missed.
 - **More references accept more.** A bed passes when it matches any reference at

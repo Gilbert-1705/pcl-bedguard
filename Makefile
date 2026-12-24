@@ -61,7 +61,7 @@ ui-build: core
 
 test: core-sdk
 	go vet ./... && go test -count=1 ./...
-	node --test ui/src/position.test.ts
+	node --test ui/src/position.test.ts ui/src/naming.test.ts
 
 check: core
 	cd ui && CI=true $(PNPM) install && $(PNPM) run check

@@ -13,6 +13,12 @@ All notable changes to this extension. The format follows
 
 ### Added
 
+- 0.1.3: the type of a Prusa sheet (Smooth PEI, Textured, Satin, PP, PA Nylon)
+  is read from the print along its rear edge: CORE One with the Buddy3D camera
+  in its own mount, bed at Z 40. New references are named by it; the tab asks
+  when the same type looks different. A print that is not fully legible is not
+  guessed.
+- Sheets can be renamed. A bed that matches a reference is not stored again.
 - 0.1.1: several references for each printer (up to 12), each under the name of
   a print sheet. The best match counts, so a sheet that looks different when it
   is turned around no longer fails once both sides were shown.

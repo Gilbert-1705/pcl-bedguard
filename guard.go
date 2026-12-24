@@ -54,6 +54,9 @@ type Check struct {
 	// another sheet matches nearly as well. Empty when nothing matched.
 	Sheet     string `json:"sheet,omitempty"`
 	SheetSure bool   `json:"sheet_sure,omitempty"`
+	// Type is what the print of the sheet says (label.go), also when nothing
+	// matched. It never makes a check pass.
+	Type string `json:"type,omitempty"`
 	// Reference is the id of the reference that matched best.
 	Reference string `json:"reference,omitempty"`
 	// Done is what the module did: nothing, warned or paused.
@@ -87,6 +90,7 @@ type guard struct {
 	// device is the printer the camera looks at, empty until it is known.
 	device string
 	last   *Check
+	looked *Look
 	// checking makes one check at a time.
 	checking sync.Mutex
 	// refs guards the stored references. It is taken after checking.
@@ -360,6 +364,7 @@ func (g *guard) check(ctx context.Context, device, trigger, file string) Check {
 	best := found[0].result
 	c.Result, c.RefZ, c.Reference = &best, found[0].ref.Z, found[0].ref.ID
 	c.Sheet, c.SheetSure = sheetOf(found)
+	c.Type = readLabel(found[0].frame, c.Z)
 
 	if err := g.store.write(device, pictureLast, found[0].frame); err != nil {
 		g.log.WarnContext(ctx, "last picture not stored", "problem", err.Error())

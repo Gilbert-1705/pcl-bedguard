@@ -68,8 +68,8 @@ func (s *service) routes() http.Handler {
 		}
 
 		which := req.URL.Query().Get("which")
-		if which != pictureReference && which != pictureLast {
-			writeError(w, http.StatusBadRequest, "which has to be reference or last")
+		if which != pictureReference && which != pictureLast && which != pictureNext {
+			writeError(w, http.StatusBadRequest, "which has to be reference, last or next")
 
 			return
 		}
@@ -125,7 +125,7 @@ func (s *service) routes() http.Handler {
 			return
 		}
 
-		// check= takes the frame of the last check instead of a new one.
+		// check= takes the picture of the last look or check instead of a new one.
 		if seen := req.URL.Query().Get("check"); seen != "" {
 			at, err := time.Parse(time.RFC3339Nano, seen)
 			if err != nil {
@@ -159,6 +159,43 @@ func (s *service) routes() http.Handler {
 		}
 
 		s.stored(w, req, device, s.guard.remember(device, r, frames[0]))
+	})
+
+	mux.HandleFunc("POST /look", func(w http.ResponseWriter, req *http.Request) {
+		device, ok := s.allowed(w, req, actionOperate)
+		if !ok || !s.watched(w, device) {
+			return
+		}
+
+		look, err := s.guard.lookAt(req.Context(), device)
+
+		switch {
+		case err == nil:
+			writeJSON(w, http.StatusOK, look)
+		case errors.Is(err, errCamera):
+			writeError(w, http.StatusBadGateway, err.Error())
+		case errors.Is(err, errUnusable):
+			writeError(w, http.StatusUnprocessableEntity, err.Error())
+		default:
+			s.stored(w, req, device, err)
+		}
+	})
+
+	mux.HandleFunc("POST /rename", func(w http.ResponseWriter, req *http.Request) {
+		device, ok := s.allowed(w, req, actionOperate)
+		if !ok {
+			return
+		}
+
+		to, err := sheetName(req.URL.Query().Get("to"))
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+
+			return
+		}
+
+		// An empty from names the references without a name.
+		s.stored(w, req, device, s.guard.rename(device, req.URL.Query().Get("from"), to))
 	})
 
 	mux.HandleFunc("DELETE /reference", func(w http.ResponseWriter, req *http.Request) {
