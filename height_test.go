@@ -171,3 +171,29 @@ func TestTheReferenceKeepsItsHeight(t *testing.T) {
 		t.Fatalf("DELETE /reference = %d %s", rec.Code, rec.Body)
 	}
 }
+
+func TestALateStateDoesNotEndTheWait(t *testing.T) {
+	// The start is reported while the printer still says FINISHED, then IDLE.
+	z := []float64{72.2, 72.2, 72.2, 40}
+	state := []string{"FINISHED", "IDLE", "", ""}
+	g, d := newHeightGuard(t, actionPause, [][]byte{scene{sheet: false}.jpeg(t)}, z, state)
+
+	g.onEvent(context.Background(), startEvent(t, testDevice, g.now()), g.now())
+
+	if last := g.lastCheck(); last == nil || last.Outcome != outcomeFail || len(d.commands) != 1 {
+		t.Fatalf("check = %+v, commands = %d; want a failed check that paused", last, len(d.commands))
+	}
+}
+
+func TestAStartThatNeverPrintsIsGivenUp(t *testing.T) {
+	camera := &fakeCamera{frames: [][]byte{scene{sheet: false}.jpeg(t)}}
+	g, d := newHeightGuard(t, actionPause, nil, []float64{40}, []string{"IDLE"})
+	g.camera = camera
+
+	g.onEvent(context.Background(), startEvent(t, testDevice, g.now()), g.now())
+
+	last := g.lastCheck()
+	if last == nil || last.Outcome != outcomeSkipped || d.gets > 40 || camera.asked != 0 {
+		t.Fatalf("check = %+v after %d reads, want skipped after the grace time", last, d.gets)
+	}
+}

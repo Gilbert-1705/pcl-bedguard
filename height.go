@@ -24,6 +24,10 @@ const (
 	heightSteady = 3 * time.Second
 	// heightWait is how long a start waits for the bed to reach that height.
 	heightWait = 15 * time.Minute
+	// startGrace is how long after a start a state such as IDLE or FINISHED is
+	// taken for the print before: the start is reported before the printer's
+	// next telemetry says PRINTING.
+	startGrace = 30 * time.Second
 	// heightPoll is how often the bed height is read while waiting.
 	heightPoll = time.Second
 )
@@ -124,9 +128,13 @@ var stoppedStates = map[string]bool{"IDLE": true, "FINISHED": true, "STOPPED": t
 // answers false with a reason when the print ends, the wait runs out or ctx
 // ends. sleep is time.Sleep in a running module; tests shorten it.
 func (g *guard) waitForHeight(ctx context.Context, device string, want float64) (bool, string) {
-	deadline := g.now().Add(heightWait)
+	start := g.now()
+	deadline := start.Add(heightWait)
 
-	var since time.Time
+	var (
+		since   time.Time
+		running bool // the printer was seen printing since the start
+	)
 
 	for {
 		z, state, err := bedHeight(ctx, g.devices, device)
@@ -135,7 +143,11 @@ func (g *guard) waitForHeight(ctx context.Context, device string, want float64) 
 		case err != nil:
 			since = time.Time{}
 		case stoppedStates[state]:
-			return false, "the print ended before the bed reached the height of the reference"
+			if running || g.now().Sub(start) >= startGrace {
+				return false, "the print ended before the bed reached the height of the reference"
+			}
+
+			since = time.Time{}
 		case atHeight(z, want):
 			if since.IsZero() {
 				since = g.now()
@@ -146,6 +158,10 @@ func (g *guard) waitForHeight(ctx context.Context, device string, want float64) 
 			}
 		default:
 			since = time.Time{}
+		}
+
+		if err == nil && !stoppedStates[state] {
+			running = true
 		}
 
 		if g.now().After(deadline) {
