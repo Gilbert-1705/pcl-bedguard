@@ -18,6 +18,8 @@ All notable changes to this extension. The format follows
 
 ### Added
 
+- 0.1.7: a thin thread of filament, 3 to 4 pixels wide in the picture, is found
+  too, from a length of nearly 3 cm at the front of the sheet.
 - 0.1.6: something small on the sheet, such as a strip of filament, fails a check
   on its own. A cell averages over far more than its width and did not see it.
   Looked for in blocks of about 4 mm on the whole visible sheet, under the same

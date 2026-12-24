@@ -83,7 +83,9 @@ func TestSmallThingsOnTheSheet(t *testing.T) {
 		"a strip at the rear":    {strip(600, 250, 780, 160, 7), true},
 		"a strip outside region": {strip(1490, 260, 1560, 380, 12), true},
 		"a crumb":                {strip(1100, 700, 1118, 700, 18), false},
-		"a hair":                 {strip(1110, 530, 1182, 750, 1.5), false},
+		"a thin thread":          {strip(1110, 530, 1182, 750, 3), true},
+		"a thin thread, rear":    {strip(600, 250, 700, 200, 3), true},
+		"a short thread":         {strip(1110, 600, 1122, 636, 3), false},
 		"a strip in the box":     {strip(1200, 1060, 1400, 860, 9), false},
 	} {
 		camera.frames = [][]byte{c.picture}
@@ -121,6 +123,39 @@ func TestAScrapPausesAPrint(t *testing.T) {
 		if c := g.check(context.Background(), testDevice, "print", ""); c.Outcome != outcomePass || len(d.commands) != want {
 			t.Errorf("%s: a clean sheet gives %s, %d commands", action, c.Outcome, len(d.commands))
 		}
+	}
+}
+
+// A patch that lies in streaks, such as glue, is no thread: other streaks run
+// close beside each of them.
+func TestStreaksAreNoThread(t *testing.T) {
+	at := 40.0
+	clean := sheetPicture(t, sheetLines["textured"], 0, 0, false)
+	streaks := clean
+
+	for i := range 5 {
+		streaks = withStrip(t, streaks, 1100, 600+12*float64(i), 1220, 600+12*float64(i), 3, orange)
+	}
+
+	fine := threadGrid.apart(threadGrid.blocks(placedPicture(clean, &at)), threadGrid.blocks(placedPicture(streaks, &at)))
+	differs := threadGrid.over(fine, threadContrast, nil)
+
+	inside := func(keep []bool) (n int) {
+		for i, on := range keep {
+			if y := i / threadGrid.w * threadGrid.size; on && y > 604 && y < 640 {
+				n++
+			}
+		}
+
+		return n
+	}
+
+	if inside(differs) == 0 {
+		t.Fatal("the streaks are not seen at all; this test shows nothing")
+	}
+
+	if n := inside(scrapThreads(threadGrid, differs)); n != 0 {
+		t.Fatalf("%d blocks of the patch count as a thread", n)
 	}
 }
 

@@ -6,7 +6,7 @@ Bed Guard prüft beim Druckstart mit deiner Kamera das Druckbett. Fehlt das
 Druckblech oder liegt noch etwas darauf, warnt es auf der Seite des Druckers
 oder pausiert den Druck.
 
-**Stand:** früh (0.1.6, nicht veröffentlicht). Die Schwellwerte sind mit
+**Stand:** früh (0.1.7, nicht veröffentlicht). Die Schwellwerte sind mit
 erzeugten Bildern und wenigen echten von einem CORE One geprüft. Bed Guard ist eine zusätzliche Prüfung und keine
 Garantie: Verlass dich nicht darauf, um Drucke unbeaufsichtigt zu starten.
 
@@ -42,9 +42,10 @@ Prusa Research a.s.
    Dunkles und farbiges Filament hebt sich deutlich ab. Weißes Filament wird
    nicht erkannt, sehr helles bei kurzer Linie (ohne MMU) eventuell nicht.
    Passt der Vergleich und zählte nur das Blech (siehe 3), sucht er außerdem
-   nach **kleinen Resten** auf dem Blech, etwa einem Streifen Filament, in
-   Feldern von rund 4 mm, egal was `region` sagt. Was so hell ist wie das Blech
-   darum herum, wird nicht erkannt, ebenso alles unter der X-Achse. Neuer
+   nach **kleinen Resten** auf dem Blech, egal was `region` sagt: Streifen und
+   Stücke von Filament und dünne Fäden, vorne ab knapp 3 cm Länge, hinten etwas
+   mehr. Was so hell ist wie das Blech darum herum, wird nicht erkannt, ebenso
+   Krümel und alles unter der X-Achse. Neuer
    Klebestift kann einmal gemeldet werden; dann das Bild als Referenz merken.
 5. Weicht mehr vom Bett von jeder Referenz ab, als die Toleranz erlaubt, oder
    liegt eine Purge-Linie oder ein kleiner Rest auf dem Blech, **warnt** Bed Guard
