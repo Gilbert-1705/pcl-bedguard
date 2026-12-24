@@ -6,7 +6,7 @@ Bed Guard checks the print bed with your camera when a print starts. When the
 print sheet is missing or something is still lying on it, it warns you on the
 printer's page or pauses the print.
 
-**Status:** early (0.1.8, not released). Thresholds are tested with synthetic
+**Status:** early, first release 0.1.9. Thresholds are tested with synthetic
 pictures and a few real ones from one CORE One. Bed Guard is an extra check and no guarantee: do not rely on it
 to start prints unattended.
 
@@ -76,7 +76,8 @@ heats up.
    below), the camera connection and the data folder.
 2. Settings → Extensions → Bed Guard:
    - `camera_url`, and `camera_username` / `camera_password` if needed. Use a
-     camera account that can only view the stream.
+     camera account that can only view the stream. Do not put credentials into
+     the address itself.
    - `printer`: name or ID of the printer the camera looks at (empty with a
      single printer).
 3. On the printer's **Bed Guard** tab: put the sheet on, clear the plate. On a CORE One press **Move the bed and take a reference**:
@@ -102,6 +103,10 @@ heats up.
    the printer can).
 
 ## Settings
+
+Settings → Extensions → Bed Guard → **Options** offers choices for `action`,
+`printer`, `material_check`, `tolerance`, `sensitivity` and `frames`. The tab
+**Settings** beside it holds every setting as text.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -140,7 +145,7 @@ make release   # release/bedguard/ and release/bedguard-<version>.tar.gz
 Install from a release folder:
 
 ```sh
-prusa-connect module add github.com/gilbert-1705/pcl-bedguard@0.1.8 -from release/bedguard -approve
+prusa-connect module add github.com/gilbert-1705/pcl-bedguard@0.1.9 -from release/bedguard -approve
 ```
 
 ## License

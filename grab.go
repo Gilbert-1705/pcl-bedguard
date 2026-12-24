@@ -201,6 +201,7 @@ func (c snapshotCamera) grab(ctx context.Context, n int) ([][]byte, error) {
 		picture, err := fetchJPEG(ctx, c.client, c.url)
 		if err != nil {
 			lastErr = err
+			c.logProblem(err)
 
 			continue
 		}
@@ -213,10 +214,36 @@ func (c snapshotCamera) grab(ctx context.Context, n int) ([][]byte, error) {
 			lastErr = errors.New("the camera sent no frame in time")
 		}
 
-		return nil, fmt.Errorf("snapshot: %s", redact(lastErr.Error(), secretsOf(c.url)))
+		return nil, plainProblem(lastErr)
 	}
 
 	return frames, nil
+}
+
+// logProblem writes the whole reason to the log, redacted.
+func (c snapshotCamera) logProblem(err error) {
+	logged := newRedactedLog("snapshot: ", c.url)
+	_, _ = io.WriteString(logged, err.Error())
+	logged.Flush()
+}
+
+// plainProblem is why the camera could not be read, for the tab. An error of
+// the HTTP client quotes the whole address, which can hold credentials in its
+// path or query and names a host of the operator's network. Whoever may see
+// the printer reads this text, so the client's own words stay in the log.
+func plainProblem(err error) error {
+	var client *url.Error
+
+	switch {
+	case errors.Is(err, errRedirect):
+		return errRedirect
+	case !errors.As(err, &client):
+		return err
+	case client.Timeout():
+		return errors.New("the camera did not answer in time")
+	default:
+		return errors.New("the camera could not be reached; the log says why")
+	}
 }
 
 func fetchJPEG(ctx context.Context, client *http.Client, address string) ([]byte, error) {
@@ -237,7 +264,7 @@ func fetchJPEG(ctx context.Context, client *http.Client, address string) ([]byte
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxFrameBytes+1))
 	if err != nil {
-		return nil, err
+		return nil, errors.New("the picture of the camera broke off")
 	}
 
 	if len(body) > maxFrameBytes || len(body) < 4 || body[0] != 0xFF || body[1] != 0xD8 {

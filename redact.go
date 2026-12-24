@@ -16,8 +16,8 @@ import (
 // log of Prusa Connect Local must not get them in any spelling, so a line is
 // redacted twice before it is written:
 //
-//  1. every "scheme://userinfo@" becomes "scheme://xxxxx@", whatever the
-//     escaping, and
+//  1. every address becomes "scheme://host/…": the userinfo goes, whatever the
+//     escaping, and so do path and query, which can hold a key as well, and
 //  2. every known spelling of the password (plain, path, query and userinfo
 //     escaping) becomes "xxxxx", for a message that quotes it on its own.
 //
@@ -28,9 +28,14 @@ import (
 // path. A password with an unescaped "@" is covered in full.
 var userinfoAt = regexp.MustCompile(`(?i)\b([a-z][a-z0-9+.-]*://)[^/\s]*@`)
 
+// afterHost finds what follows the host of an address, up to its end.
+var afterHost = regexp.MustCompile(`(?i)\b([a-z][a-z0-9+.-]*://[^/?#\s"']+)[/?#][^\s"']*`)
+
 // redact removes the credentials of an address from one line.
 func redact(line string, secrets []string) string {
 	line = userinfoAt.ReplaceAllString(line, "${1}xxxxx@")
+	line = afterHost.ReplaceAllString(line, "${1}/…")
+
 	for _, secret := range secrets {
 		line = strings.ReplaceAll(line, secret, "xxxxx")
 	}

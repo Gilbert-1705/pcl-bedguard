@@ -147,7 +147,11 @@ func (s *service) routes() http.Handler {
 			return
 		}
 
+		// One reading of the camera at a time, as in lookAt and checkPrint.
+		s.guard.checking.Lock()
 		frames, err := s.guard.camera.grab(req.Context(), 1)
+		s.guard.checking.Unlock()
+
 		if err != nil {
 			writeError(w, http.StatusBadGateway, "the camera could not be read: "+err.Error())
 

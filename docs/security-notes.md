@@ -18,6 +18,14 @@ it reads and writes, and why. The line numbers move; search for the names.
   back. The process sends one command: `core.command.pause_print`
   (`guard.go`, `verbPause`), only after a failed check at a print start, and
   only when the setting `action` is `pause`.
+- **The Options page** (`ui/src/instance.ts`) reads this extension's own instance
+  and writes its configuration through the core's `put-resource`, from the
+  browser, under the name and the rights of the person on the page. The process
+  has no part in it and needs no permission. The core refuses a person who may
+  not configure extensions (403) and a write on top of another change (412,
+  `If-Match`). Only the settings that were changed are replaced; everything else
+  goes back as it was read. The camera password never reaches the browser: the
+  core sends a marker for it and keeps the stored one when that comes back.
 - **Asking about the print file** (`material.go`, setting `material_check`): at a
   print start, and only when a sheet with a rule is on the bed, the process asks
   the printer about the file of that print (`device.files`, one path, the one the
@@ -42,6 +50,24 @@ it reads and writes, and why. The line numbers move; search for the names.
   is sent unless the printer rests, and the drive ends when the state changes to
   anything but rest or `BUSY`, or when the page is left. A home command already
   sent runs to its end.
+
+### Who sets the limits
+
+- **Who gives the right to operate:** only a person with `administer` on that
+  printer, for one printer at a time, on the tab. The core decides and stores
+  it; the same switch takes it back, as does the core's own page for grants.
+- **What the right would allow:** every command to that printer. The core has no
+  narrower grant. That only `pause_print` is sent, and only the file of the
+  print that started is asked for, is a limit of this extension's code
+  (`guard.go`, `material.go`), not one the core enforces. The tab says so
+  before the switch is used.
+- **What happens without it:** the check runs and warns; pausing is refused by
+  the core and the material check says it may not ask.
+- **Whose rights a check at a print start uses:** those of this instance. No
+  person is involved, and it acts only on the one printer of the setting
+  `printer`.
+- **No other access:** the process holds no token for Prusa Connect Local and
+  calls it only through the host connection the core opened.
 
 ## Network: only the camera
 
@@ -88,12 +114,15 @@ service.
 - **Bounded:** each grab ends after 20 seconds (`grabTimeout`); a JPEG is at
   most 16 MiB, a picture at most 8192 × 8192 pixels before it is decoded.
 
-## Logs
+## Logs and messages
 
-ffmpeg repeats the address it was given in its errors. Every line is passed
-through `redact.go` first, which blanks the password and the user of the
-address. The process logs the device id and the share of the bed that
-differed, never the address or the credentials.
+ffmpeg and the HTTP client repeat the address they were given in their errors.
+Every line is passed through `redact.go` before it reaches the log: of an
+address only scheme and host stay, so a key in its path or query is gone as
+well. The tab and `GET /status` get a plain reason without the address
+(`grab.go`, `plainProblem`), because everybody who may observe the printer
+reads it. The process logs the device id and the share of the bed that
+differed, never the credentials.
 
 ## Data it keeps
 

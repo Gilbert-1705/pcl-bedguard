@@ -1,4 +1,4 @@
-# Lokale Umgebungsvariablen und Secrets
+# Local environment variables and secrets
 .env
 .env.*
 !.env.example
@@ -16,7 +16,7 @@ certificates/
 *.jks
 *.keystore
 
-# Logs, Dumps, Backups und lokale Daten
+# Logs, dumps, backups and local data
 logs/
 *.log
 *.dump
@@ -30,7 +30,7 @@ private-data/
 *.bak
 *.old
 
-# Lokale Tool-/IDE-Dateien
+# Local tool and IDE files
 .DS_Store
 Thumbs.db
 .vscode/
@@ -38,7 +38,7 @@ Thumbs.db
 *.swp
 *.swo
 
-# Security-Reports können sensible Fundstellen enthalten
+# Security reports can quote sensitive findings
 security-reports/
 trivy-report.*
 gitleaks-report.*
@@ -58,18 +58,18 @@ node_modules/
 dist/
 coverage/
 
-# Build-Ausgaben – projektspezifisch prüfen
+# Build output
 build/
 out/
 target/
 
-# Projektspezifisch
-# Quellbaum von Prusa Connect Local (make core)
+# This project
+# Source tree of Prusa Connect Local (make core)
 .core
-# Lokales Go-Binary (go build)
+# Local Go binary (go build)
 /pcl-bedguard
 /bedguard
-# Release-Ordner und Archive (make release)
+# Release folder and archives (make release)
 release/
 *.tar.gz
 # Browser part: dependencies and build output

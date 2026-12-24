@@ -6,7 +6,7 @@ Bed Guard prüft beim Druckstart mit deiner Kamera das Druckbett. Fehlt das
 Druckblech oder liegt noch etwas darauf, warnt es auf der Seite des Druckers
 oder pausiert den Druck.
 
-**Stand:** früh (0.1.8, nicht veröffentlicht). Die Schwellwerte sind mit
+**Stand:** früh, erster Release 0.1.9. Die Schwellwerte sind mit
 erzeugten Bildern und wenigen echten von einem CORE One geprüft. Bed Guard ist eine zusätzliche Prüfung und keine
 Garantie: Verlass dich nicht darauf, um Drucke unbeaufsichtigt zu starten.
 
@@ -80,7 +80,8 @@ während der Drucker aufheizt.
    Kamera-Verbindung und Datenordner bestätigen.
 2. Einstellungen → Erweiterungen → Bed Guard:
    - `camera_url`, bei Bedarf `camera_username` / `camera_password`. Am besten
-     ein Kamera-Konto, das nur den Strom sehen darf.
+     ein Kamera-Konto, das nur den Strom sehen darf. Keine Zugangsdaten in die
+     Adresse selbst schreiben.
    - `printer`: Name oder ID des Druckers, auf den die Kamera schaut (bei nur
      einem Drucker leer lassen).
 3. Im Tab **Bed Guard** des Druckers: Blech auflegen, Platte freiräumen.
@@ -106,6 +107,10 @@ während der Drucker aufheizt.
 5. Pausieren bei einem Befund: `action` auf `pause` stellen und im Tab
    **Erweiterung darf diesen Drucker pausieren** wählen (nur wer den Drucker
    administriert).
+
+Settings → Extensions → Bed Guard → **Options** bietet Auswahlfelder für Aktion,
+Drucker, Material-Check, Toleranz, Empfindlichkeit und Bilder je Prüfung. Im Tab
+**Settings** daneben steht jede Einstellung als Text.
 
 Die Einstellungen und Rechte sind in der [englischen README](README.md#settings)
 beschrieben; Hinweise für Betreiber und Prüfer:

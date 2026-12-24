@@ -81,7 +81,7 @@ jobs:
         run: make check
 
       - name: Test the bed drive and the names
-        run: node --test ui/src/position.test.ts ui/src/naming.test.ts
+        run: node --test ui/src/position.test.ts ui/src/naming.test.ts ui/src/config.test.ts
 
       - name: Build the bundle
         run: make ui-build
