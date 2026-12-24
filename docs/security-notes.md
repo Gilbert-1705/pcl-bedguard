@@ -17,7 +17,11 @@ it reads and writes, and why. The line numbers move; search for the names.
   tab says that the grant allows every printer command and offers to take it
   back. The process sends one command: `core.command.pause_print`
   (`guard.go`, `verbPause`), only after a failed check at a print start, and
-  only when the setting `action` is `pause`.
+  only when the setting `action` is `pause`. A printer takes a pause only while
+  it says `PRINTING`, so a refused one is tried again (`guard.pause`): first at
+  once, then every 2 seconds while the printer prints, for at most 15 minutes. It ends
+  when the print is paused by anybody or over, when the permission is missing,
+  and when another print starts.
 - **The Options page** (`ui/src/instance.ts`) reads this extension's own instance
   and writes its configuration through the core's `put-resource`, from the
   browser, under the name and the rights of the person on the page. The process
@@ -178,7 +182,8 @@ it needs its time, so a newer frame is never accepted unseen.
   A file names a material for every tool, not the one that is printed: with
   different ones the tab only tells and nothing is paused. A sheet whose print
   cannot be read, and that matches no reference that shows it, is not checked.
-  The smooth sheet was tested with drawn pictures only. After a pause nothing is
+  The smooth sheet was read and reported on one real printer; the other rules
+  were tested with drawn pictures. After a pause nothing is
   checked again when the print goes on.
 - **Same colour as the sheet.** A part in the colour and brightness of the
   sheet is seen only by its edges and shadow, and can be missed.

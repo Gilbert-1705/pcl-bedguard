@@ -34,6 +34,8 @@ type fakeDevices struct {
 	items    []deviceapi.Device
 	commands []deviceapi.CommandParams
 	refuse   error
+	// answer, when set, answers a command instead of refuse.
+	answer func() (deviceapi.Result, error)
 	// files answers Files, live and held; asked are the paths asked for.
 	files func(deviceapi.FilesParams) (deviceapi.Listing, error)
 	asked []deviceapi.FilesParams
@@ -64,6 +66,10 @@ func (d *fakeDevices) Get(_ context.Context, p deviceapi.GetParams) (deviceapi.D
 
 func (d *fakeDevices) Command(_ context.Context, p deviceapi.CommandParams) (deviceapi.Result, error) {
 	d.commands = append(d.commands, p)
+	if d.answer != nil {
+		return d.answer()
+	}
+
 	if d.refuse != nil {
 		return deviceapi.Result{}, d.refuse
 	}
@@ -88,6 +94,7 @@ func newTestGuard(t *testing.T, action string, camera grabber) (*guard, *fakeDev
 		store:    pictures{dir: t.TempDir()},
 		devices:  d,
 		log:      slog.New(slog.NewTextHandler(io.Discard, nil)),
+		spawn:    func(f func()) { f() },
 	}
 
 	if err := g.bind(context.Background()); err != nil {

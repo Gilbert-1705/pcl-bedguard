@@ -5,6 +5,12 @@
   Camera, region and ffmpeg stay on the core's tab. Saving goes through the
   core under the rights of the person on the page (instance.ts).
 -->
+<script lang="ts" module>
+  /** The core draws the page anew after a save; the new one still says so. */
+  const SAVED_FOR = 10_000;
+  let savedAt = Number.NEGATIVE_INFINITY;
+</script>
+
 <script lang="ts">
   import {
     Button,
@@ -61,7 +67,7 @@
       const read = await readInstance(host, signal);
       instance = read;
       draft = draftOf(read.config);
-      message = '';
+      message = Date.now() - savedAt < SAVED_FOR ? t('page.saved') : '';
       failed = false;
     } catch (error) {
       if (signal?.aborted) return;
@@ -101,6 +107,7 @@
       const written = await writeConfig(host, instance, configOf(instance.config, draft));
       instance = written;
       draft = draftOf(written.config);
+      savedAt = Date.now();
       message = t('page.saved');
     } catch (error) {
       failed = true;

@@ -6,7 +6,7 @@ Bed Guard prüft beim Druckstart mit deiner Kamera das Druckbett. Fehlt das
 Druckblech oder liegt noch etwas darauf, warnt es auf der Seite des Druckers
 oder pausiert den Druck.
 
-**Stand:** früh, erster Release 0.1.9. Die Schwellwerte sind mit
+**Stand:** früh, erster Release 0.1.10. Die Schwellwerte sind mit
 erzeugten Bildern und wenigen echten von einem CORE One geprüft. Bed Guard ist eine zusätzliche Prüfung und keine
 Garantie: Verlass dich nicht darauf, um Drucke unbeaufsichtigt zu starten.
 
@@ -57,7 +57,9 @@ Prusa Research a.s.
 6. Weicht mehr vom Bett von jeder Referenz ab, als die Toleranz erlaubt, liegt
    eine Purge-Linie oder ein kleiner Rest auf dem Blech oder kann das Material
    das Blech beschädigen, **warnt** Bed Guard
-   (Standard) oder **pausiert** den Druck.
+   (Standard) oder **pausiert** den Druck. Nimmt der Drucker die Pause noch nicht
+   an, etwa wegen einer Rückfrage am Display, wird sie bis zu 15 Minuten lang
+   wiederholt.
 
 Prusa Connect Local bietet Erweiterungen keine Möglichkeit, einen Druck vor dem
 Start aufzuhalten. Die Prüfung läuft deshalb direkt nach dem Start, meist

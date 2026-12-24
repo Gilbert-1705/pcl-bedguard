@@ -106,7 +106,8 @@ type guard struct {
 	checking sync.Mutex
 	// refs guards the stored references. It is taken after checking.
 	refs sync.Mutex
-	// stopWait ends the wait of the previous print start, if one is waiting.
+	// stopWait ends the work for the previous print start: its wait, its check
+	// and its attempts to pause.
 	stopWait context.CancelFunc
 
 	// now, sleep and spawn are the clock, a pause and a goroutine; tests
@@ -271,13 +272,6 @@ func (g *guard) onEvent(ctx context.Context, raw json.RawMessage, now time.Time)
 func (g *guard) startCheck(ctx context.Context, device, file, path string) {
 	g.defaults()
 
-	want := heights(g.references(device))
-	if len(want) == 0 || g.camera == nil || g.settings.Action == actionOff {
-		g.checkPrint(ctx, device, "print", file, path)
-
-		return
-	}
-
 	g.mu.Lock()
 	if g.stopWait != nil {
 		g.stopWait()
@@ -286,6 +280,17 @@ func (g *guard) startCheck(ctx context.Context, device, file, path string) {
 	waitCtx, cancel := context.WithCancel(ctx)
 	g.stopWait = cancel
 	g.mu.Unlock()
+
+	want := heights(g.references(device))
+	if len(want) == 0 || g.camera == nil || g.settings.Action == actionOff {
+		g.spawn(func() {
+			defer cancel()
+
+			g.checkPrint(waitCtx, device, "print", file, path)
+		})
+
+		return
+	}
 
 	at := make([]string, len(want))
 	for i, z := range want {
@@ -328,6 +333,16 @@ func (g *guard) check(ctx context.Context, device, trigger, file string) Check {
 
 // checkPrint is check for a print whose file lies at path on the printer.
 func (g *guard) checkPrint(ctx context.Context, device, trigger, file, path string) Check {
+	c := g.examine(ctx, device, trigger, file, path)
+	if c.Done == doneWarned && g.settings.Action == actionPause {
+		g.pause(ctx, device, &c)
+	}
+
+	return c
+}
+
+// examine is the check itself. It says what is wrong and pauses nothing.
+func (g *guard) examine(ctx context.Context, device, trigger, file, path string) Check {
 	g.checking.Lock()
 	defer g.checking.Unlock()
 
@@ -339,7 +354,12 @@ func (g *guard) checkPrint(ctx context.Context, device, trigger, file, path stri
 		c.Z = &z
 	}
 
-	defer func() { g.record(&c) }()
+	defer func() {
+		// A newer start took over: its own check is the last one.
+		if ctx.Err() == nil {
+			g.record(&c)
+		}
+	}()
 
 	switch {
 	case g.settings.Action == actionOff && trigger == "print":
@@ -449,37 +469,148 @@ func (g *guard) checkPrint(ctx context.Context, device, trigger, file, path stri
 	c.Done = doneWarned
 	g.log.WarnContext(ctx, "bed check failed", "device", device, "changed_percent", best.Changed, "purge_line", c.Purge != nil, "scraps", c.Scraps != nil, "material_risk", risk)
 
-	if g.settings.Action == actionPause {
-		result, err := g.devices.Command(ctx, deviceapi.CommandParams{ID: device, Verb: verbPause})
-
-		switch {
-		case err != nil:
-			c.Message += "; the print could not be paused: " + pauseProblem(err)
-		case !result.OK:
-			c.Message += "; the printer refused to pause: " + result.MachineReason
-		default:
-			c.Done = donePaused
-		}
-	}
-
 	return c
 }
 
-// pauseProblem says why a pause was refused in plain words.
-func pauseProblem(err error) string {
-	text := err.Error()
-	if strings.Contains(strings.ToLower(text), "forbidden") || strings.Contains(strings.ToLower(text), "denied") {
-		return "the extension may not operate this printer; allow it on the tab"
-	}
+const (
+	// pauseWait is how long a pause is tried. The bed waits for minutes while
+	// it heats up, and a question on the display can take longer.
+	pauseWait = 15 * time.Minute
+	// pausePoll is the time between two attempts.
+	pausePoll = 2 * time.Second
+)
 
-	return text
+// pause pauses the print of a failed check and keeps trying. A printer takes
+// a pause only while it says PRINTING. A start is reported before that, and a
+// check can be done seconds later when the bed already stands at the height of
+// the reference; a question on the display is another state again. It ends when
+// the print is paused or over, when the permission is missing, after
+// pauseWait, or when a newer start takes over.
+func (g *guard) pause(ctx context.Context, device string, c *Check) {
+	found := c.Message
+	start := g.now()
+	running := false
+
+	for {
+		problem, final := g.pauseOnce(ctx, device)
+		if ctx.Err() != nil {
+			return
+		}
+
+		if problem == "" {
+			c.Done, c.Message = donePaused, found
+			g.amend(c)
+
+			return
+		}
+
+		if !final && g.now().Sub(start) >= pauseWait {
+			final = true
+		}
+
+		if final {
+			c.Message = found + "; the print could not be paused: " + problem
+			g.amend(c)
+			g.log.WarnContext(ctx, "print not paused", "device", device, "problem", problem)
+
+			return
+		}
+
+		c.Message = found + "; not paused yet, trying again: " + problem
+		g.amend(c)
+
+		for {
+			if g.sleep(ctx, pausePoll) != nil {
+				return
+			}
+
+			state := stateOf(ctx, g.devices, device)
+
+			switch {
+			case state == statePaused:
+				c.Message = found + "; the print is paused already"
+				g.amend(c)
+
+				return
+			case stoppedStates[state] && (running || g.now().Sub(start) >= startGrace):
+				c.Message = found + "; the print ended before it could be paused"
+				g.amend(c)
+
+				return
+			case state != "" && !stoppedStates[state]:
+				running = true
+			}
+
+			// An unknown state is no reason to give up on the pause.
+			if state == "" || state == statePrinting || g.now().Sub(start) >= pauseWait {
+				break
+			}
+		}
+	}
 }
 
+// States of a printer that matter for a pause.
+const (
+	statePrinting = "PRINTING"
+	statePaused   = "PAUSED"
+)
+
+// pauseOnce sends one pause. problem is empty when the printer took it, final
+// is true when another attempt cannot help.
+func (g *guard) pauseOnce(ctx context.Context, device string) (problem string, final bool) {
+	result, err := g.devices.Command(ctx, deviceapi.CommandParams{ID: device, Verb: verbPause})
+
+	switch {
+	case err != nil:
+		return pauseProblem(err)
+	case !result.OK && result.MachineReason == "":
+		return "the printer refused", false
+	case !result.OK:
+		return "the printer refused: " + result.MachineReason, false
+	default:
+		return "", false
+	}
+}
+
+// stateOf is the state the printer reports, "" when it cannot be read.
+func stateOf(ctx context.Context, devices devices, device string) string {
+	_, state, _ := bedHeight(ctx, devices, device)
+
+	return state
+}
+
+// pauseProblem says why a pause failed in plain words, and whether another
+// attempt cannot help.
+func pauseProblem(err error) (problem string, final bool) {
+	text := strings.ToLower(err.Error())
+	if errors.Is(err, deviceapi.ErrDenied) || strings.Contains(text, "forbidden") || strings.Contains(text, "denied") {
+		return "the extension may not operate this printer; allow it on the tab", true
+	}
+
+	return err.Error(), false
+}
+
+// record keeps a copy of c as the last check.
 func (g *guard) record(c *Check) {
+	kept := *c
+
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
-	g.last = c
+	g.last = &kept
+}
+
+// amend replaces the last check by what became of it, unless another one was
+// made since.
+func (g *guard) amend(c *Check) {
+	kept := *c
+
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	if g.last != nil && g.last.At.Equal(c.At) && g.last.Trigger == c.Trigger {
+		g.last = &kept
+	}
 }
 
 // deviceOf reads the device id out of an event subject "device:<id>".

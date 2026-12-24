@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "bedguard",
-    "version": "0.1.9",
+    "version": "0.1.10",
     "description": "The routes of the Bed Guard module. Every path is relative to the mount the host assigns. The host takes view_resource on the module's instance before a GET and operate_resource before any other method. A person sees a printer's pictures and checks only when they may observe it, and takes, removes or tests its reference only when they may operate it."
   },
   "paths": {

@@ -4,7 +4,7 @@ All notable changes to this extension. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [0.1.9] - 2026-12-24
+## [0.1.10] - 2026-12-24
 
 First release.
 
@@ -14,8 +14,9 @@ First release.
   taken at. The best frame and the best reference count.
 - A failed check warns (default) or pauses the print, as `action` says. Pausing
   needs a permission that a person who administers the printer gives on the tab.
-  A camera error, a missing reference, a late start and a check by hand never
-  pause.
+  When the printer does not take the pause yet, it is tried again for up to 15
+  minutes. A camera error, a missing reference, a late start and a check by hand
+  never pause.
 - Printer tab "Bed Guard": up to 12 references for each printer, each under the
   name of a print sheet, check now, the last check with what differed marked,
   and one click to keep a false alarm as another reference.
