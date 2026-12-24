@@ -120,6 +120,11 @@ it needs its time, so a newer frame is never accepted unseen.
 - **The print names a sheet, it does not clear the bed.** The type read from the
   sheet (`label.go`) is shown and used for names only. Whether a check passes
   is decided by the comparison with the references alone.
+- **Purge line** (`purge.go`): looked for only on a 16:9 picture with the bed at
+  Z 40, at a place measured on one CORE One. Tested with one real line (dark
+  filament); other colours were painted into real pictures. White filament is
+  not seen. A reference that shows a line hides it from then on; the tab asks
+  before it keeps one.
 - **Same colour as the sheet.** A part in the colour and brightness of the
   sheet is seen only by its edges and shadow, and can be missed.
 - **More references accept more.** A bed passes when it matches any reference at

@@ -75,5 +75,10 @@
   "tab.nextAlt": "Das gerade aufgenommene Bild",
   "tab.knownSheet": "Das ist {name}. Es passt schon zu einer Referenz, es wurde nichts hinzugefügt.",
   "tab.renameTo": "In {name} umbenennen",
-  "tab.renamed": "Umbenannt."
+  "tab.renamed": "Umbenannt.",
+  "tab.purgeFound": "Die Purge-Linie eines früheren Drucks liegt noch auf dem Blech. Bitte vor dem Drucken entfernen.",
+  "tab.outcome.otherwise": "Sonst passt das Bett zu einer Referenz ({changed} % abweichend, Toleranz {tolerance} %).",
+  "tab.purgeAsking": "Noch nichts gespeichert: Bitte das Bild unten ansehen.",
+  "tab.purgeAskHint": "Linie entfernen und das Bild neu aufnehmen. Wird ein Bild mit Linie gespeichert, übersieht Bed Guard sie ab dann. Nur behalten, wenn das Markierte auf das Blech selbst aufgedruckt ist.",
+  "tab.purgeKeep": "Gehört zum Blech, Bild behalten"
 }

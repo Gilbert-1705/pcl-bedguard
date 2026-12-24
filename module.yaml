@@ -11,14 +11,14 @@
 # see README.md.
 #
 # Install from a release folder (see README.md):
-#   prusa-connect module add github.com/gilbert-1705/pcl-bedguard@0.1.3 -from <release> -approve
+#   prusa-connect module add github.com/gilbert-1705/pcl-bedguard@0.1.4 -from <release> -approve
 
 name: bedguard
 title: Bed Guard
 summary: Checks the print bed with the camera when a print starts and warns or pauses the printer when the sheet is missing or the plate is not clear. Works with RTSP or snapshot cameras; RTSP needs ffmpeg on the server.
 codeowner: Gilbert-1705
 kind: sink
-version: 0.1.3
+version: 0.1.4
 license: MIT
 contract_major: 1
 openapi: openapi.json

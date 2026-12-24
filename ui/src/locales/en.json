@@ -75,5 +75,10 @@
   "tab.nextAlt": "The picture that was just taken",
   "tab.knownSheet": "This is {name}. It matches a reference already, nothing was added.",
   "tab.renameTo": "Rename to {name}",
-  "tab.renamed": "Renamed."
+  "tab.renamed": "Renamed.",
+  "tab.purgeFound": "The purge line of an earlier print is still on the sheet. Remove it before you print.",
+  "tab.outcome.otherwise": "Apart from that the bed matches a reference ({changed} % differ, tolerance {tolerance} %).",
+  "tab.purgeAsking": "Nothing was saved yet: look at the picture below.",
+  "tab.purgeAskHint": "Remove the line and take the picture again. A picture kept with it makes Bed Guard miss the line from then on. Keep it only if what is marked is printed on the sheet itself.",
+  "tab.purgeKeep": "It belongs to the sheet, keep the picture"
 }

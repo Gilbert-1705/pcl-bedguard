@@ -1,9 +1,7 @@
 package main
 
 import (
-	"bytes"
 	"image"
-	"image/jpeg"
 	"math"
 	"slices"
 	"strings"
@@ -56,18 +54,8 @@ var labelPath = [3][2]float64{{0.2600, 0.2169}, {0.3657, 0.1098}, {0.4587, 0.031
 // readLabel answers the type of the sheet in the picture, "" when its print
 // cannot be read. z is the bed height the picture was taken at.
 func readLabel(data []byte, z *float64) string {
-	if z == nil || !atHeight(*z, labelHeight) {
-		return ""
-	}
-
-	config, err := jpeg.DecodeConfig(bytes.NewReader(data))
-	if err != nil || config.Width < 1280 || config.Width*config.Height > maxPixels ||
-		math.Abs(float64(config.Width)/float64(config.Height)-16.0/9) > 0.01 {
-		return ""
-	}
-
-	img, err := jpeg.Decode(bytes.NewReader(data))
-	if err != nil {
+	img := placedPicture(data, z)
+	if img == nil {
 		return ""
 	}
 

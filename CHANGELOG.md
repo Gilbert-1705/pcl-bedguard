@@ -13,6 +13,12 @@ All notable changes to this extension. The format follows
 
 ### Added
 
+- 0.1.4: the purge line of an earlier print, left on the front edge of the sheet,
+  fails a check on its own. It is looked for at its fixed place, whatever
+  `region` says: CORE One with the Buddy3D camera in its own mount, bed at Z 40.
+  White filament on the white print of the sheet is not seen, and very light
+  filament can be missed when the line is short (no MMU).
+- The tab marks the line, and asks before a picture with one becomes a reference.
 - 0.1.3: the type of a Prusa sheet (Smooth PEI, Textured, Satin, PP, PA Nylon)
   is read from the print along its rear edge: CORE One with the Buddy3D camera
   in its own mount, bed at Z 40. New references are named by it; the tab asks

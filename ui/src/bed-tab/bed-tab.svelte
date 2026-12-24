@@ -12,9 +12,11 @@
 
   import {
     type Check,
+    type Look,
     keepPicture,
     look,
     pictureUrl,
+    type PurgeMark,
     readStatus,
     type Reference,
     referencePictureUrl,
@@ -53,6 +55,8 @@
   let question = $state.raw<
     { at: string; which: 'last' | 'next'; type: SheetType | undefined; same: string[]; fresh: string } | undefined
   >(undefined);
+  /** A picture with what looks like a purge line; the person decides. */
+  let purgeSeen = $state.raw<Look | undefined>(undefined);
   let phase = $state<Phase | undefined>(undefined);
   /** This printer can be brought to the height of the check from here. */
   let drives = $state(false);
@@ -133,6 +137,7 @@
   const keep = async (name: string, at: string): Promise<string> => {
     take(await keepPicture(deviceId, name, at));
     question = undefined;
+    purgeSeen = undefined;
     typed = '';
 
     return t('tab.referenceTaken', { name });
@@ -140,8 +145,25 @@
 
   const lookAndSettle = async (): Promise<string | void> => {
     const seen = await look(deviceId);
+    if (seen.purge) {
+      purgeSeen = seen;
+
+      return t('tab.purgeAsking');
+    }
 
     return settle(seen, seen.at, 'next');
+  };
+
+  /** The person says the line belongs to the sheet. */
+  const keepWithLine = (): Promise<void> => {
+    const seen = purgeSeen;
+    purgeSeen = undefined;
+
+    return act(
+      async () => (seen ? settle({ ...seen, known: false }, seen.at, 'next') : undefined),
+      'tab.reading',
+      'tab.referenceFailed',
+    );
   };
 
   const answer = (name: string): Promise<void> => {
@@ -153,6 +175,7 @@
   /** Takes the reference where the bed stands now. */
   const reference = (): Promise<void> => {
     question = undefined;
+    purgeSeen = undefined;
 
     return act(lookAndSettle, 'tab.reading', 'tab.referenceFailed');
   };
@@ -160,6 +183,7 @@
   /** Homes the printer, lowers the bed to the height of the check, then takes it. */
   const driveAndTake = async (): Promise<void> => {
     question = undefined;
+    purgeSeen = undefined;
     await act(
       async () => {
         try {
@@ -258,6 +282,30 @@
         ? 'text-muted-foreground'
         : 'text-destructive';
 </script>
+
+{#snippet line(mark: PurgeMark | undefined)}
+  {#if mark}
+    <svg
+      class="pointer-events-none absolute inset-0 h-full w-full text-destructive"
+      viewBox="0 0 100 100"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      data-part="purge-line"
+    >
+      <line
+        x1={mark.x1}
+        y1={mark.y1}
+        x2={mark.x2}
+        y2={mark.y2}
+        stroke="currentColor"
+        stroke-width="12"
+        stroke-opacity="0.45"
+        stroke-linecap="round"
+        vector-effect="non-scaling-stroke"
+      />
+    </svg>
+  {/if}
+{/snippet}
 
 <div class="flex flex-col gap-4 text-sm" data-part="bedguard">
   {#if status === undefined && !failed}
@@ -368,6 +416,28 @@
           </Button>
         {/if}
       </div>
+      {#if purgeSeen}
+        <div class="flex flex-col gap-2 rounded-sm border border-primary p-3" data-part="purge-question">
+          <p class="font-medium text-destructive">{t('tab.purgeFound')}</p>
+          <div class="relative w-full max-w-md">
+            <img
+              class="block w-full rounded-sm"
+              src={pictureUrl(deviceId, 'next', purgeSeen.at)}
+              alt={t('tab.nextAlt')}
+            />
+            {@render line(purgeSeen.purge)}
+          </div>
+          <p class="text-xs text-muted-foreground">{t('tab.purgeAskHint')}</p>
+          <div class="flex flex-wrap gap-2">
+            <Button type="button" size="md" variant="secondary" disabled={busy} onclick={() => (purgeSeen = undefined)}>
+              {t('tab.askNothing')}
+            </Button>
+            <Button type="button" size="md" variant="ghost" disabled={busy} onclick={() => void keepWithLine()}>
+              {t('tab.purgeKeep')}
+            </Button>
+          </div>
+        </div>
+      {/if}
       {#if question}
         <div class="flex flex-col gap-2 rounded-sm border border-primary p-3" data-part="question">
           <p class="font-medium">
@@ -414,8 +484,11 @@
     {#if check}
       <section class="flex flex-col gap-2" data-part="last-check">
         <h3 class="font-medium">{t(check.trigger === 'test' ? 'tab.lastTest' : 'tab.lastPrint')}</h3>
-        <p class={outcomeClass(check)}>
-          {t(`tab.outcome.${check.outcome}`, {
+        {#if check.purge}
+          <p class="font-medium text-destructive" data-part="purge">{t('tab.purgeFound')}</p>
+        {/if}
+        <p class={check.purge && check.result?.pass ? 'text-muted-foreground' : outcomeClass(check)}>
+          {t(`tab.outcome.${check.purge && check.result?.pass ? 'otherwise' : check.outcome}`, {
             changed: check.result?.changed ?? 0,
             tolerance: status.tolerance,
           })}
@@ -448,9 +521,10 @@
                 style={`left:${b.left}%;top:${b.top}%;width:${b.width}%;height:${b.height}%`}
               ></div>
             {/each}
+            {@render line(check.purge)}
           </div>
           {#if check.outcome === 'fail'}
-            <p class="text-xs text-muted-foreground">{t('tab.acceptHint')}</p>
+            <p class="text-xs text-muted-foreground">{t(check.purge ? 'tab.purgeAskHint' : 'tab.acceptHint')}</p>
             <div>
               <Button
                 type="button"
@@ -459,7 +533,7 @@
                 disabled={busy}
                 onclick={() => check && void accept(check)}
               >
-                {t('tab.accept')}
+                {t(check.purge ? 'tab.purgeKeep' : 'tab.accept')}
               </Button>
             </div>
           {/if}

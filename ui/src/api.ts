@@ -24,6 +24,14 @@ export interface Result {
 /** The sheets whose print the module reads. */
 export type SheetType = 'smooth' | 'textured' | 'satin' | 'pp' | 'pa';
 
+/** Where a purge line was found: its ends in percent of the picture. */
+export interface PurgeMark {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
 /** One picture that may become a reference. */
 export interface Look {
   at: string;
@@ -32,6 +40,8 @@ export interface Look {
   /** The bed matches a reference already; sheet is its name. */
   known: boolean;
   sheet?: string;
+  /** Something that looks like the purge line of an earlier print. */
+  purge?: PurgeMark;
 }
 
 /** One stored reference picture. */
@@ -61,6 +71,8 @@ export interface Check {
   sheet_sure?: boolean;
   /** What the print of the sheet says, also when nothing matched. */
   type?: SheetType;
+  /** The purge line of an earlier print lies on the sheet. */
+  purge?: PurgeMark;
   done: 'nothing' | 'warned' | 'paused';
   message?: string;
 }

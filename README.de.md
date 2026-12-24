@@ -6,7 +6,7 @@ Bed Guard prüft beim Druckstart mit deiner Kamera das Druckbett. Fehlt das
 Druckblech oder liegt noch etwas darauf, warnt es auf der Seite des Druckers
 oder pausiert den Druck.
 
-**Stand:** früh (0.1.3, nicht veröffentlicht). Die Schwellwerte sind mit
+**Stand:** früh (0.1.4, nicht veröffentlicht). Die Schwellwerte sind mit
 erzeugten Bildern und wenigen echten von einem CORE One geprüft. Bed Guard ist eine zusätzliche Prüfung und keine
 Garantie: Verlass dich nicht darauf, um Drucke unbeaufsichtigt zu starten.
 
@@ -31,7 +31,13 @@ Prusa Research a.s.
    Übereinstimmung zählt, ein Druckkopf in einem Bild lässt die Prüfung also
    nicht scheitern. Sie **nennt auch das Druckblech** und sagt dazu, wenn zwei
    Bleche fast gleich aussehen.
-4. Weicht mehr vom Bett von jeder Referenz ab, als die Toleranz erlaubt, **warnt** Bed Guard
+4. Beim CORE One mit der Buddy3D-Kamera in ihrer Halterung sucht Bed Guard
+   außerdem die **Purge-Linie** eines früheren Drucks an ihrer festen Stelle
+   vorne auf dem Blech, egal was `region` sagt. Die Felder sind dafür zu grob.
+   Dunkles und farbiges Filament hebt sich deutlich ab. Weißes Filament wird
+   nicht erkannt, sehr helles bei kurzer Linie (ohne MMU) eventuell nicht.
+5. Weicht mehr vom Bett von jeder Referenz ab, als die Toleranz erlaubt, oder
+   liegt eine Purge-Linie auf dem Blech, **warnt** Bed Guard
    (Standard) oder **pausiert** den Druck.
 
 Prusa Connect Local bietet Erweiterungen keine Möglichkeit, einen Druck vor dem

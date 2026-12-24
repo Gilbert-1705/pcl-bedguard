@@ -57,6 +57,9 @@ type Check struct {
 	// Type is what the print of the sheet says (label.go), also when nothing
 	// matched. It never makes a check pass.
 	Type string `json:"type,omitempty"`
+	// Purge is where the purge line of an earlier print lies on the sheet
+	// (purge.go), nil when none was seen. It fails a check on its own.
+	Purge *purgeMark `json:"purge,omitempty"`
 	// Reference is the id of the reference that matched best.
 	Reference string `json:"reference,omitempty"`
 	// Done is what the module did: nothing, warned or paused.
@@ -366,6 +369,10 @@ func (g *guard) check(ctx context.Context, device, trigger, file string) Check {
 	c.Sheet, c.SheetSure = sheetOf(found)
 	c.Type = readLabel(found[0].frame, c.Z)
 
+	if sameHeight {
+		c.Purge = findPurgeLine(found[0].frame, g.referencePictures(device, refs), c.Z)
+	}
+
 	if err := g.store.write(device, pictureLast, found[0].frame); err != nil {
 		g.log.WarnContext(ctx, "last picture not stored", "problem", err.Error())
 	}
@@ -374,21 +381,35 @@ func (g *guard) check(ctx context.Context, device, trigger, file string) Check {
 		c.Message = fmt.Sprintf("the bed stands at %.1f mm, no reference was taken at that height; the result says little", *c.Z)
 	}
 
-	if best.Pass {
+	if best.Pass && c.Purge == nil {
 		c.Outcome = outcomePass
 
 		return c
 	}
 
 	c.Outcome = outcomeFail
-	c.Message = strings.TrimPrefix(c.Message+"; ", "; ") + fmt.Sprintf("%.1f %% of the bed differ from the closest reference (tolerance %d %%)", best.Changed, g.settings.Tolerance)
+
+	var why []string
+	if c.Message != "" {
+		why = append(why, c.Message)
+	}
+
+	if c.Purge != nil {
+		why = append(why, "the purge line of an earlier print lies on the sheet")
+	}
+
+	if !best.Pass {
+		why = append(why, fmt.Sprintf("%.1f %% of the bed differ from the closest reference (tolerance %d %%)", best.Changed, g.settings.Tolerance))
+	}
+
+	c.Message = strings.Join(why, "; ")
 
 	if trigger != "print" {
 		return c
 	}
 
 	c.Done = doneWarned
-	g.log.WarnContext(ctx, "bed check failed", "device", device, "changed_percent", best.Changed)
+	g.log.WarnContext(ctx, "bed check failed", "device", device, "changed_percent", best.Changed, "purge_line", c.Purge != nil)
 
 	if g.settings.Action == actionPause {
 		result, err := g.devices.Command(ctx, deviceapi.CommandParams{ID: device, Verb: verbPause})

@@ -294,6 +294,9 @@ type Look struct {
 	// Known is true when the bed matches a reference already, Sheet its name.
 	Known bool   `json:"known"`
 	Sheet string `json:"sheet,omitempty"`
+	// Purge is where a purge line seems to lie, nil when none was seen. Only
+	// the person can tell whether it may stay in a reference.
+	Purge *purgeMark `json:"purge,omitempty"`
 
 	device string
 }
@@ -325,6 +328,8 @@ func (g *guard) lookAt(ctx context.Context, device string) (Look, error) {
 		if found, err := g.bestMatch(device, refs, frames, g.settings.compareOptions()); err == nil && found[0].result.Pass {
 			l.Known, l.Sheet = true, found[0].ref.Name
 		}
+
+		l.Purge = findPurgeLine(frames[0], g.referencePictures(device, refs), l.Z)
 	}
 
 	if err = g.store.write(device, pictureNext, frames[0]); err != nil {
@@ -436,6 +441,19 @@ func comparableAt(refs []reference, z *float64) (use []reference, matching bool)
 	}
 
 	return use, true
+}
+
+// referencePictures reads the pictures of refs; one that cannot be read is left out.
+func (g *guard) referencePictures(device string, refs []reference) [][]byte {
+	data := make([][]byte, 0, len(refs))
+
+	for _, r := range refs {
+		if stored, err := g.store.readReference(device, r.ID); err == nil {
+			data = append(data, stored)
+		}
+	}
+
+	return data
 }
 
 // match is the best comparison of one reference with the frames of a check.
