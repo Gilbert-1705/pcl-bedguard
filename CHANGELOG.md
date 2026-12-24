@@ -18,4 +18,9 @@ All notable changes to this extension. The format follows
   check with the differing cells marked, and a switch that gives or takes back
   the operator grant the extension needs to pause.
 - Settings `region`, `tolerance`, `sensitivity` and `frames`.
+- A print start waits until the bed stands for 3 s at the height the
+  reference was taken at (within 1 mm, at most 15 minutes), then checks. The
+  reference keeps its height; the tab and every check show it.
+- `sensitivity` uses a log scale: 50 is about 13 brightness steps per cell,
+  measured on a CORE One with a Buddy3D (same sheet 0 %, missing sheet 66 %).
 - Texts in English and German.

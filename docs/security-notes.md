@@ -19,8 +19,12 @@ it reads and writes, and why. The line numbers move; search for the names.
   (`guard.go`, `verbPause`), only after a failed check at a print start, and
   only when the setting `action` is `pause`.
 - **Never paused:** a camera that does not answer, a picture that cannot be
-  compared, a missing reference, a check by hand (`POST /test`), and a print
-  start that arrives more than two minutes late.
+  compared, a missing reference, a check by hand (`POST /test`), a print
+  start that arrives more than two minutes late, and a print whose bed does
+  not reach the height of the reference within 15 minutes or that ends first.
+- **Bed height:** the process reads the printer's `/axis/z` with `observe`
+  (`height.go`), once a second while a print start waits, and stores the
+  height of the reference beside it (`reference.json`, mode 0600).
 
 ## Network: only the camera
 

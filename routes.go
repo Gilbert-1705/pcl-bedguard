@@ -34,6 +34,8 @@ type status struct {
 	Tolerance int `json:"tolerance"`
 	// Reference is true when a reference picture is stored.
 	Reference bool `json:"reference"`
+	// ReferenceZ is the bed height of the reference, if the printer reported one.
+	ReferenceZ *float64 `json:"reference_z,omitempty"`
 	// Last is the last check of this printer, if any.
 	Last *Check `json:"last,omitempty"`
 	// CanPause is true when the module itself may operate this printer,
@@ -121,6 +123,18 @@ func (s *service) routes() http.Handler {
 			return
 		}
 
+		// The height the reference was taken at; a print start waits for it.
+		var m meta
+		if z, _, err := bedHeight(req.Context(), s.guard.devices, device); err == nil {
+			m.Z = &z
+		}
+
+		if err = s.guard.store.writeMeta(device, m); err != nil {
+			writeError(w, http.StatusInternalServerError, "the reference could not be stored")
+
+			return
+		}
+
 		writeJSON(w, http.StatusOK, s.statusOf(req.Context(), device))
 	})
 
@@ -135,6 +149,8 @@ func (s *service) routes() http.Handler {
 
 			return
 		}
+
+		s.guard.store.removeMeta(device)
 
 		writeJSON(w, http.StatusOK, s.statusOf(req.Context(), device))
 	})
@@ -198,6 +214,7 @@ func (s *service) statusOf(ctx context.Context, device string) status {
 		Tolerance:  s.guard.settings.Tolerance,
 		Reference:  s.guard.store.has(device, pictureReference),
 		CanPause:   moduleMay(ctx, s.access, actionOperate, device),
+		ReferenceZ: s.guard.store.readMeta(device).Z,
 	}
 
 	if st.Watched {

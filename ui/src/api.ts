@@ -27,7 +27,10 @@ export interface Check {
   trigger: 'print' | 'test';
   file?: string;
   result?: Result;
-  outcome: 'pass' | 'fail' | 'skipped' | 'error';
+  outcome: 'pass' | 'fail' | 'skipped' | 'error' | 'waiting';
+  /** Bed height when the frames were taken, and of the reference. */
+  z?: number;
+  ref_z?: number;
   done: 'nothing' | 'warned' | 'paused';
   message?: string;
 }
@@ -40,6 +43,8 @@ export interface Status {
   region: Region;
   tolerance: number;
   reference: boolean;
+  /** Bed height the reference was taken at, when the printer reported one. */
+  reference_z?: number;
   last?: Check;
   can_pause: boolean;
   problem?: string;

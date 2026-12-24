@@ -11,7 +11,7 @@
   "tab.referenceTitle": "Reference picture",
   "tab.referenceAlt": "Reference picture of the empty bed",
   "tab.noReference": "There is no reference picture yet. Until there is one, prints are not checked.",
-  "tab.referenceHint": "Put the sheet on, clear the plate, park the head where it is when a print starts, then take the reference. The dashed frame is the part that is compared (setting region).",
+  "tab.referenceHint": "Put the sheet on and clear the plate. Move the bed to the height where it waits while heating up after a print starts (on a CORE One: Z 40), then take the reference. The dashed frame is the part that is compared (setting region).",
   "tab.take": "Take reference",
   "tab.retake": "Take again",
   "tab.remove": "Remove",
@@ -35,5 +35,8 @@
   "tab.withdraw": "Take the permission back",
   "tab.pauseAllowed": "The extension may pause this printer now.",
   "tab.pauseWithdrawn": "The permission is taken back.",
-  "tab.grantFailed": "The permission could not be changed: {error}"
+  "tab.grantFailed": "The permission could not be changed: {error}",
+  "tab.outcome.waiting": "Waiting for the bed to reach the height of the reference.",
+  "tab.referenceHeight": "Taken with the bed at {z} mm. A print start is checked when the bed stands at this height.",
+  "tab.referenceNoHeight": "The printer reported no bed height for this reference; a print start is checked at once."
 }

@@ -43,8 +43,13 @@ type Check struct {
 	File string `json:"file,omitempty"`
 	// Result is the comparison of the best frame, nil when none was made.
 	Result *Result `json:"result,omitempty"`
-	// Outcome is pass, fail, skipped or error.
+	// Outcome is pass, fail, skipped, error, or waiting while a print start
+	// waits for the bed to reach the height of the reference.
 	Outcome string `json:"outcome"`
+	// Z is the bed height when the frames were taken, RefZ the height of the
+	// reference; nil when the printer reports none.
+	Z    *float64 `json:"z,omitempty"`
+	RefZ *float64 `json:"ref_z,omitempty"`
 	// Done is what the module did: nothing, warned or paused.
 	Done string `json:"done"`
 	// Message explains a skip, an error or a refused pause.
@@ -57,6 +62,7 @@ const (
 	outcomeFail    = "fail"
 	outcomeSkipped = "skipped"
 	outcomeError   = "error"
+	outcomeWaiting = "waiting"
 
 	doneNothing = "nothing"
 	doneWarned  = "warned"
@@ -77,6 +83,36 @@ type guard struct {
 	last   *Check
 	// checking makes one check at a time.
 	checking sync.Mutex
+	// stopWait ends the wait of the previous print start, if one is waiting.
+	stopWait context.CancelFunc
+
+	// now, sleep and spawn are the clock, a pause and a goroutine; tests
+	// replace them to run without waiting.
+	now   func() time.Time
+	sleep func(ctx context.Context, d time.Duration) error
+	spawn func(func())
+}
+
+// defaults fills in the clock, pause and goroutine of a running module.
+func (g *guard) defaults() {
+	if g.now == nil {
+		g.now = time.Now
+	}
+
+	if g.sleep == nil {
+		g.sleep = func(ctx context.Context, d time.Duration) error {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(d):
+				return nil
+			}
+		}
+	}
+
+	if g.spawn == nil {
+		g.spawn = func(f func()) { go f() }
+	}
 }
 
 // bind finds the printer the camera looks at from the setting printer.
@@ -203,7 +239,52 @@ func (g *guard) onEvent(ctx context.Context, raw json.RawMessage, now time.Time)
 		return
 	}
 
-	g.check(ctx, device, "print", file)
+	g.startCheck(ctx, device, file)
+}
+
+// startCheck checks the bed for a print start. With a reference height it
+// first waits, without blocking the event stream, until the bed stands at
+// that height; a new start ends the wait of the previous one.
+func (g *guard) startCheck(ctx context.Context, device, file string) {
+	g.defaults()
+
+	ref := g.store.readMeta(device).Z
+	if ref == nil || g.camera == nil || g.settings.Action == actionOff || !g.store.has(device, pictureReference) {
+		g.check(ctx, device, "print", file)
+
+		return
+	}
+
+	g.mu.Lock()
+	if g.stopWait != nil {
+		g.stopWait()
+	}
+
+	waitCtx, cancel := context.WithCancel(ctx)
+	g.stopWait = cancel
+	g.mu.Unlock()
+
+	g.record(&Check{At: g.now(), Trigger: "print", File: file, Outcome: outcomeWaiting, Done: doneNothing, RefZ: ref,
+		Message: fmt.Sprintf("waiting for the bed to stand at %.1f mm, the height of the reference", *ref)})
+
+	g.spawn(func() {
+		defer cancel()
+
+		ok, reason := g.waitForHeight(waitCtx, device, *ref)
+		if waitCtx.Err() != nil && ctx.Err() == nil {
+			// A newer start took over.
+			return
+		}
+
+		if !ok {
+			g.record(&Check{At: g.now(), Trigger: "print", File: file, Outcome: outcomeSkipped, Done: doneNothing,
+				RefZ: ref, Message: reason})
+
+			return
+		}
+
+		g.check(waitCtx, device, "print", file)
+	})
 }
 
 // check grabs frames, compares them with the reference and acts on a print
@@ -212,7 +293,13 @@ func (g *guard) check(ctx context.Context, device, trigger, file string) Check {
 	g.checking.Lock()
 	defer g.checking.Unlock()
 
-	c := Check{At: time.Now(), Trigger: trigger, File: file, Done: doneNothing}
+	g.defaults()
+
+	c := Check{At: g.now(), Trigger: trigger, File: file, Done: doneNothing, RefZ: g.store.readMeta(device).Z}
+
+	if z, _, err := bedHeight(ctx, g.devices, device); err == nil {
+		c.Z = &z
+	}
 
 	defer func() { g.record(&c) }()
 
@@ -290,6 +377,10 @@ func (g *guard) check(ctx context.Context, device, trigger, file string) Check {
 		g.log.WarnContext(ctx, "last picture not stored", "problem", err.Error())
 	}
 
+	if c.Z != nil && c.RefZ != nil && !atHeight(*c.Z, *c.RefZ) {
+		c.Message = fmt.Sprintf("the bed stands at %.1f mm, the reference was taken at %.1f mm; the result says little", *c.Z, *c.RefZ)
+	}
+
 	if best.Pass {
 		c.Outcome = outcomePass
 
@@ -297,7 +388,7 @@ func (g *guard) check(ctx context.Context, device, trigger, file string) Check {
 	}
 
 	c.Outcome = outcomeFail
-	c.Message = fmt.Sprintf("%.1f %% of the bed differ from the reference (tolerance %d %%)", best.Changed, g.settings.Tolerance)
+	c.Message = strings.TrimPrefix(c.Message+"; ", "; ") + fmt.Sprintf("%.1f %% of the bed differ from the reference (tolerance %d %%)", best.Changed, g.settings.Tolerance)
 
 	if trigger != "print" {
 		return c

@@ -136,7 +136,11 @@
   });
 
   const outcomeClass = (c: Check): string =>
-    c.outcome === 'pass' ? 'text-success-text' : c.outcome === 'skipped' ? 'text-muted-foreground' : 'text-destructive';
+    c.outcome === 'pass'
+      ? 'text-success-text'
+      : c.outcome === 'skipped' || c.outcome === 'waiting'
+        ? 'text-muted-foreground'
+        : 'text-destructive';
 </script>
 
 <div class="flex flex-col gap-4 text-sm" data-part="bedguard">
@@ -175,6 +179,13 @@
       {:else}
         <p>{t('tab.noReference')}</p>
       {/if}
+      {#if status.reference}
+        <p class="text-xs text-muted-foreground">
+          {status.reference_z === undefined
+            ? t('tab.referenceNoHeight')
+            : t('tab.referenceHeight', { z: status.reference_z.toFixed(1) })}
+        </p>
+      {/if}
       <p class="text-xs text-muted-foreground">{t('tab.referenceHint')}</p>
       <div class="flex flex-wrap gap-2">
         <Button type="button" size="md" disabled={busy} onclick={() => void reference()}>
@@ -202,7 +213,9 @@
           {#if check.done === 'paused'}{t('tab.done.paused')}{/if}
         </p>
         <p class="text-xs text-muted-foreground">
-          {formatDateTime(check.at)}{check.file ? ` · ${check.file}` : ''}
+          {formatDateTime(check.at)}{check.file ? ` · ${check.file}` : ''}{check.z !== undefined
+            ? ` · Z ${check.z.toFixed(1)} mm`
+            : ''}
         </p>
         {#if check.message}
           <p class="text-xs text-muted-foreground">{check.message}</p>

@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
 	"strconv"
 	"strings"
@@ -138,9 +139,11 @@ func (s Settings) configured() bool { return s.CameraURL != "" }
 func (s Settings) compareOptions() compareOptions {
 	return compareOptions{
 		Region: s.region,
-		// sensitivity 1..100 maps to a mean difference per cell of 50 down
-		// to 5 brightness steps: 50 gives about 28.
-		CellThreshold: 50 - 45*float64(s.Sensitivity-1)/99,
+		// sensitivity 1..100 maps to a mean difference per cell of 40 down
+		// to 4 brightness steps on a log scale: 50 gives about 13. Measured on
+		// a CORE One with a Buddy3D: the same sheet twice differs by 0 % at 8,
+		// a missing sheet by 66 % at 12.
+		CellThreshold: 40 * math.Pow(0.1, float64(s.Sensitivity-1)/99),
 		Tolerance:     float64(s.Tolerance),
 	}
 }

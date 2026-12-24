@@ -17,8 +17,12 @@ Prusa Research a.s.
 
 1. Du nimmst im Tab **Bed Guard** des Druckers ein **Referenzbild** auf: leeres
    Bett mit Blech.
-2. Startet ein Druck (auch am Display des Druckers), liest Bed Guard einige
-   Bilder der Kamera im Abstand von einer halben Sekunde.
+2. Startet ein Druck (auch am Display des Druckers), wartet Bed Guard, bis das
+   Bett auf der Höhe der Referenz still steht (der Drucker meldet sie). Beim
+   Prusa CORE One wartet das Bett beim Aufheizen minutenlang auf Z 40, der Kopf
+   ist geparkt: dort die Referenz aufnehmen. Dann liest Bed Guard einige Bilder
+   im Abstand von einer halben Sekunde. Erreicht das Bett die Höhe nicht oder
+   endet der Druck vorher, wird nichts geprüft.
 3. Der Bettbereich jedes Bildes wird mit der Referenz verglichen: beide werden
    auf ein kleines Graubild verkleinert, die Helligkeit wird angeglichen
    (höchstens um den Faktor 2, damit ein fehlendes Blech nicht „weggerechnet“
@@ -51,8 +55,9 @@ während der Drucker aufheizt.
      ein Kamera-Konto, das nur den Strom sehen darf.
    - `printer`: Name oder ID des Druckers, auf den die Kamera schaut (bei nur
      einem Drucker leer lassen).
-3. Im Tab **Bed Guard** des Druckers: Blech auflegen, Platte freiräumen, dann
-   **Referenz aufnehmen**. **Jetzt prüfen** vergleicht sofort und pausiert nie.
+3. Im Tab **Bed Guard** des Druckers: Blech auflegen, Platte freiräumen, das
+   Bett auf die Höhe fahren, auf der es nach dem Druckstart wartet (beim CORE
+   One Z 40), dann **Referenz aufnehmen**. Der Tab zeigt die Höhe an. **Jetzt prüfen** vergleicht sofort und pausiert nie.
 4. Zeigt das Bild mehr als das Bett, `region` auf das Bett eingrenzen und die
    Referenz neu aufnehmen.
 5. Pausieren bei einem Befund: `action` auf `pause` stellen und im Tab

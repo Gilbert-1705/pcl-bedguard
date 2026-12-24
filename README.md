@@ -18,7 +18,11 @@ Prusa Research a.s.
 1. You take a **reference picture** of the empty bed with the sheet on, on the
    printer's **Bed Guard** tab.
 2. When a print starts (also one started on the printer's own screen), Bed Guard
-   reads a few frames from the camera, half a second apart.
+   waits until the bed stands still at the height the reference was taken at
+   (the printer reports it). On a Prusa CORE One the bed waits at Z 40 for
+   minutes while it heats up, with the head parked: take the reference there.
+   Then it reads a few frames from the camera, half a second apart. If the bed
+   does not reach that height, or the print ends first, nothing is checked.
 3. It compares the bed region of each frame with the reference: both are
    scaled down to a small grey picture, the brightness is matched (at most by
    a factor of 2, so a missing sheet is not "corrected away"), and the bed is cut
@@ -51,8 +55,9 @@ heats up.
      camera account that can only view the stream.
    - `printer`: name or ID of the printer the camera looks at (empty with a
      single printer).
-3. On the printer's **Bed Guard** tab: put the sheet on, clear the plate, then
-   **Take reference**. **Check now** compares at once and never pauses.
+3. On the printer's **Bed Guard** tab: put the sheet on, clear the plate, move
+   the bed to the height where it waits after a print starts (Z 40 on a CORE
+   One), then **Take reference**. The tab shows the height it was taken at. **Check now** compares at once and never pauses.
 4. Narrow `region` to the bed if the picture shows more than the bed, then
    take the reference again.
 5. To pause on a failed check: set `action` to `pause`, and on the tab
@@ -69,7 +74,7 @@ heats up.
 | `action` | `warn` | `off`, `warn` or `pause`. |
 | `region` | `0,0,100,100` | Bed region in percent of the picture: left, top, width, height. |
 | `tolerance` | `2` | Share of the bed (percent of the cells) that may differ. One cell is about 1 %. |
-| `sensitivity` | `50` | 1 (only large changes count) to 100 (small changes count too). |
+| `sensitivity` | `50` | 1 (only large changes count) to 100 (small changes count too). 50 is a mean difference of about 13 brightness steps per cell. |
 | `frames` | `4` | Frames compared at a print start (1 to 10). |
 | `ffmpeg` | `ffmpeg` | Name or path of ffmpeg. |
 
