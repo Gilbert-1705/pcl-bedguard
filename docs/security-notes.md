@@ -131,6 +131,12 @@ it needs its time, so a newer frame is never accepted unseen.
   filament); other colours were painted into real pictures. White filament is
   not seen. A reference that shows a line hides it from then on; the tab asks
   before it keeps one.
+- **Small things** (`scrap.go`): looked for only where the sheet counts alone,
+  and only when the comparison passes. Tested with one real strip of filament
+  (dark, on the front of the sheet); other colours and places were painted into
+  real pictures. Not seen: white and grey on the brightly lit front, dark and
+  grey on the dim rear, anything under the gantry, and most pieces shorter than
+  a few centimetres at the rear.
 - **Same colour as the sheet.** A part in the colour and brightness of the
   sheet is seen only by its edges and shadow, and can be missed.
 - **More references accept more.** A bed passes when it matches any reference at

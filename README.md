@@ -6,7 +6,7 @@ Bed Guard checks the print bed with your camera when a print starts. When the
 print sheet is missing or something is still lying on it, it warns you on the
 printer's page or pauses the print.
 
-**Status:** early (0.1.5, not released). Thresholds are tested with synthetic
+**Status:** early (0.1.6, not released). Thresholds are tested with synthetic
 pictures and a few real ones from one CORE One. Bed Guard is an extra check and no guarantee: do not rely on it
 to start prints unattended.
 
@@ -40,7 +40,12 @@ Prusa Research a.s.
    of the sheet, whatever `region` says. The cells are too coarse for it.
    Dark and coloured filament stands out clearly. White filament is not seen,
    very light filament can be missed when the line is short (no MMU).
-5. If more of the bed differs from every reference than the tolerance allows, or a purge line is found, Bed Guard **warns**
+   If the comparison passes and only the sheet was compared (see 3), it also
+   looks for **small things** on the sheet, such as a strip of filament, in
+   blocks of about 4 mm, whatever `region` says. Anything as bright as the sheet
+   around it is not seen, nor what lies under the gantry. New glue can be
+   reported once; keep the picture as a reference then.
+5. If more of the bed differs from every reference than the tolerance allows, or a purge line or something small is found, Bed Guard **warns**
    (default) or **pauses** the print.
 
 Prusa Connect Local has no way for an extension to hold a print before it
@@ -126,7 +131,7 @@ make release   # release/bedguard/ and release/bedguard-<version>.tar.gz
 Install from a release folder:
 
 ```sh
-prusa-connect module add github.com/gilbert-1705/pcl-bedguard@0.1.5 -from release/bedguard -approve
+prusa-connect module add github.com/gilbert-1705/pcl-bedguard@0.1.6 -from release/bedguard -approve
 ```
 
 ## License

@@ -297,6 +297,9 @@ type Look struct {
 	// Purge is where a purge line seems to lie, nil when none was seen. Only
 	// the person can tell whether it may stay in a reference.
 	Purge *purgeMark `json:"purge,omitempty"`
+	// Scraps is where something small lies that no reference shows, such as a
+	// scrap or new glue. The bed is not known then.
+	Scraps []scrapMark `json:"scraps,omitempty"`
 
 	device string
 }
@@ -325,11 +328,18 @@ func (g *guard) lookAt(ctx context.Context, device string) (Look, error) {
 	l.Type = readLabel(frames[0], l.Z)
 
 	if refs, sameHeight := comparableAt(g.references(device), l.Z); sameHeight && len(refs) > 0 {
-		if found, err := g.bestMatch(device, refs, frames, l.Z, g.settings.compareOptions()); err == nil && found[0].result.Pass {
-			l.Known, l.Sheet = true, found[0].ref.Name
-		}
+		pictures := g.referencePictures(device, refs)
+		l.Purge = findPurgeLine(frames[0], pictures, l.Z)
 
-		l.Purge = findPurgeLine(frames[0], g.referencePictures(device, refs), l.Z)
+		if found, err := g.bestMatch(device, refs, frames, l.Z, g.settings.compareOptions()); err == nil && found[0].result.Pass {
+			if found[0].result.OnSheet {
+				l.Scraps = findScraps(frames[0], pictures, l.Z, l.Purge)
+			}
+
+			if l.Scraps == nil {
+				l.Known, l.Sheet = true, found[0].ref.Name
+			}
+		}
 	}
 
 	if err = g.store.write(device, pictureNext, frames[0]); err != nil {

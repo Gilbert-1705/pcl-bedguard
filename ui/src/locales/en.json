@@ -80,5 +80,7 @@
   "tab.outcome.otherwise": "Apart from that the bed matches a reference ({changed} % differ, tolerance {tolerance} %).",
   "tab.purgeAsking": "Nothing was saved yet: look at the picture below.",
   "tab.purgeAskHint": "Remove the line and take the picture again. A picture kept with it makes Bed Guard miss the line from then on. Keep it only if what is marked is printed on the sheet itself.",
-  "tab.purgeKeep": "It belongs to the sheet, keep the picture"
+  "tab.purgeKeep": "It belongs to the sheet, keep the picture",
+  "tab.scrapsFound": "Something small lies on the sheet that no reference shows. Have a look before you print.",
+  "tab.scrapsAsk": "No reference shows what is marked red. Keep the picture only if it belongs to the sheet, such as glue. Bed Guard does not report it from then on."
 }

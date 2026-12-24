@@ -18,6 +18,11 @@ All notable changes to this extension. The format follows
 
 ### Added
 
+- 0.1.6: something small on the sheet, such as a strip of filament, fails a check
+  on its own. A cell averages over far more than its width and did not see it.
+  Looked for in blocks of about 4 mm on the whole visible sheet, under the same
+  conditions as "only the sheet counts", when the comparison passes. Filament as
+  bright as the sheet around it is not seen. New glue can fail a check once.
 - 0.1.4: the purge line of an earlier print, left on the front edge of the sheet,
   fails a check on its own. It is looked for at its fixed place, whatever
   `region` says: CORE One with the Buddy3D camera in its own mount, bed at Z 40.

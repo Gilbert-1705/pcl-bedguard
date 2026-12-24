@@ -80,5 +80,7 @@
   "tab.outcome.otherwise": "Sonst passt das Bett zu einer Referenz ({changed} % abweichend, Toleranz {tolerance} %).",
   "tab.purgeAsking": "Noch nichts gespeichert: Bitte das Bild unten ansehen.",
   "tab.purgeAskHint": "Linie entfernen und das Bild neu aufnehmen. Wird ein Bild mit Linie gespeichert, übersieht Bed Guard sie ab dann. Nur behalten, wenn das Markierte auf das Blech selbst aufgedruckt ist.",
-  "tab.purgeKeep": "Gehört zum Blech, Bild behalten"
+  "tab.purgeKeep": "Gehört zum Blech, Bild behalten",
+  "tab.scrapsFound": "Auf dem Blech liegt etwas Kleines, das keine Referenz zeigt. Bitte vor dem Drucken nachsehen.",
+  "tab.scrapsAsk": "Das rot Markierte zeigt keine Referenz. Nur speichern, wenn es zum Blech gehört, etwa Klebestift. Bed Guard meldet es ab dann nicht mehr."
 }

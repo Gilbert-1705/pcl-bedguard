@@ -31,7 +31,7 @@ import (
 
 const (
 	name    = "bedguard"
-	release = extension.Version("0.1.5")
+	release = extension.Version("0.1.6")
 )
 
 //go:embed openapi.json

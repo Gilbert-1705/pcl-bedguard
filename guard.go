@@ -60,6 +60,10 @@ type Check struct {
 	// Purge is where the purge line of an earlier print lies on the sheet
 	// (purge.go), nil when none was seen. It fails a check on its own.
 	Purge *purgeMark `json:"purge,omitempty"`
+	// Scraps is where something small lies on the sheet that no reference
+	// shows (scrap.go), empty when nothing was seen. It fails a check on its
+	// own and is looked for only when the comparison passes.
+	Scraps []scrapMark `json:"scraps,omitempty"`
 	// Reference is the id of the reference that matched best.
 	Reference string `json:"reference,omitempty"`
 	// Done is what the module did: nothing, warned or paused.
@@ -370,7 +374,12 @@ func (g *guard) check(ctx context.Context, device, trigger, file string) Check {
 	c.Type = readLabel(found[0].frame, c.Z)
 
 	if sameHeight {
-		c.Purge = findPurgeLine(found[0].frame, g.referencePictures(device, refs), c.Z)
+		pictures := g.referencePictures(device, refs)
+		c.Purge = findPurgeLine(found[0].frame, pictures, c.Z)
+
+		if best.Pass && best.OnSheet {
+			c.Scraps = findScraps(found[0].frame, pictures, c.Z, c.Purge)
+		}
 	}
 
 	if err := g.store.write(device, pictureLast, found[0].frame); err != nil {
@@ -381,7 +390,7 @@ func (g *guard) check(ctx context.Context, device, trigger, file string) Check {
 		c.Message = fmt.Sprintf("the bed stands at %.1f mm, no reference was taken at that height; the result says little", *c.Z)
 	}
 
-	if best.Pass && c.Purge == nil {
+	if best.Pass && c.Purge == nil && c.Scraps == nil {
 		c.Outcome = outcomePass
 
 		return c
@@ -398,6 +407,10 @@ func (g *guard) check(ctx context.Context, device, trigger, file string) Check {
 		why = append(why, "the purge line of an earlier print lies on the sheet")
 	}
 
+	if c.Scraps != nil {
+		why = append(why, "something small lies on the sheet that no reference shows")
+	}
+
 	if !best.Pass {
 		why = append(why, fmt.Sprintf("%.1f %% of the bed differ from the closest reference (tolerance %d %%)", best.Changed, g.settings.Tolerance))
 	}
@@ -409,7 +422,7 @@ func (g *guard) check(ctx context.Context, device, trigger, file string) Check {
 	}
 
 	c.Done = doneWarned
-	g.log.WarnContext(ctx, "bed check failed", "device", device, "changed_percent", best.Changed, "purge_line", c.Purge != nil)
+	g.log.WarnContext(ctx, "bed check failed", "device", device, "changed_percent", best.Changed, "purge_line", c.Purge != nil, "scraps", c.Scraps != nil)
 
 	if g.settings.Action == actionPause {
 		result, err := g.devices.Command(ctx, deviceapi.CommandParams{ID: device, Verb: verbPause})

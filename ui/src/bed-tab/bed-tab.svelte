@@ -21,6 +21,7 @@
     type Reference,
     referencePictureUrl,
     renameSheet,
+    type ScrapMark,
     type SheetType,
     removeReference,
     type Status,
@@ -53,7 +54,7 @@
   let confirming = $state(false);
   /** A picture whose sheet only the person can tell. */
   let question = $state.raw<
-    { at: string; which: 'last' | 'next'; type: SheetType | undefined; same: string[]; fresh: string } | undefined
+    { at: string; which: 'last' | 'next'; type: SheetType | undefined; same: string[]; fresh: string; scraps: ScrapMark[] } | undefined
   >(undefined);
   /** A picture with what looks like a purge line; the person decides. */
   let purgeSeen = $state.raw<Look | undefined>(undefined);
@@ -122,11 +123,15 @@
   };
 
   /** Keeps a picture under the typed or a found name, or asks which sheet it is. */
-  const settle = async (seen: Seen, at: string, which: 'last' | 'next'): Promise<string | void> => {
+  const settle = async (
+    seen: Seen & { scraps?: ScrapMark[] | undefined },
+    at: string,
+    which: 'last' | 'next',
+  ): Promise<string | void> => {
     const next = decide(seen, status?.references ?? [], typed, words);
     if (next.kind === 'known') return t('tab.knownSheet', { name: next.name });
     if (next.kind === 'ask') {
-      question = { at, which, type: seen.type, same: next.same, fresh: next.fresh };
+      question = { at, which, type: seen.type, same: next.same, fresh: next.fresh, scraps: seen.scraps ?? [] };
 
       return t('tab.asking');
     }
@@ -206,7 +211,7 @@
 
   /** The person says a failed check was a false alarm. */
   const accept = (c: Check): Promise<void> =>
-    act(() => settle({ type: c.type, known: false }, c.at, 'last'), 'tab.reading', 'tab.referenceFailed');
+    act(() => settle({ type: c.type, known: false, scraps: c.scraps }, c.at, 'last'), 'tab.reading', 'tab.referenceFailed');
 
   const rename = (from: string, to: string): Promise<void> =>
     act(
@@ -283,6 +288,11 @@
     return points.length === 0 ? '' : `clip-path:polygon(${points.map(([x, y]) => `${x}% ${y}%`).join(',')})`;
   });
 
+  /** The cells alone match; the purge line or something small failed the check. */
+  const otherwise = $derived(
+    check?.result?.pass === true && (check.purge !== undefined || check.scraps !== undefined),
+  );
+
   const outcomeClass = (c: Check): string =>
     c.outcome === 'pass'
       ? 'text-success-text'
@@ -313,6 +323,16 @@
       />
     </svg>
   {/if}
+{/snippet}
+
+{#snippet scraps(marks: ScrapMark[] | undefined)}
+  {#each marks ?? [] as m, i (i)}
+    <div
+      class="absolute bg-destructive/60"
+      style={`left:${m.x}%;top:${m.y}%;width:${m.w}%;height:${m.h}%`}
+      data-part="scrap"
+    ></div>
+  {/each}
 {/snippet}
 
 {#snippet sheetFrame()}
@@ -490,11 +510,17 @@
               ? t('tab.askType', { type: t(`tab.type.${question.type}`) })
               : t('tab.askUnread')}
           </p>
-          <img
-            class="block w-full max-w-md rounded-sm"
-            src={pictureUrl(deviceId, question.which, question.at)}
-            alt={t('tab.nextAlt')}
-          />
+          {#if question.scraps.length > 0}
+            <p class="text-destructive">{t('tab.scrapsAsk')}</p>
+          {/if}
+          <div class="relative w-full max-w-md">
+            <img
+              class="block w-full rounded-sm"
+              src={pictureUrl(deviceId, question.which, question.at)}
+              alt={t('tab.nextAlt')}
+            />
+            {@render scraps(question.scraps)}
+          </div>
           <p class="text-xs text-muted-foreground">{t('tab.askHint')}</p>
           <div class="flex flex-wrap gap-2">
             {#each question.same as name (name)}
@@ -532,8 +558,11 @@
         {#if check.purge}
           <p class="font-medium text-destructive" data-part="purge">{t('tab.purgeFound')}</p>
         {/if}
-        <p class={check.purge && check.result?.pass ? 'text-muted-foreground' : outcomeClass(check)}>
-          {t(`tab.outcome.${check.purge && check.result?.pass ? 'otherwise' : check.outcome}`, {
+        {#if check.scraps}
+          <p class="font-medium text-destructive" data-part="scraps">{t('tab.scrapsFound')}</p>
+        {/if}
+        <p class={otherwise ? 'text-muted-foreground' : outcomeClass(check)}>
+          {t(`tab.outcome.${otherwise ? 'otherwise' : check.outcome}`, {
             changed: check.result?.changed ?? 0,
             tolerance: status.tolerance,
           })}
@@ -572,6 +601,7 @@
               {@render sheetFrame()}
             {/if}
             {@render line(check.purge)}
+            {@render scraps(check.scraps)}
           </div>
           {#if check.outcome === 'fail'}
             <p class="text-xs text-muted-foreground">{t(check.purge ? 'tab.purgeAskHint' : 'tab.acceptHint')}</p>

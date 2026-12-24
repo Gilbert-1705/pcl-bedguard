@@ -34,6 +34,9 @@ export interface PurgeMark {
   y2: number;
 }
 
+/** A part of something small on the sheet, in percent of the picture. */
+export type ScrapMark = Region;
+
 /** One picture that may become a reference. */
 export interface Look {
   at: string;
@@ -44,6 +47,8 @@ export interface Look {
   sheet?: string;
   /** Something that looks like the purge line of an earlier print. */
   purge?: PurgeMark;
+  /** Something small that no reference shows. */
+  scraps?: ScrapMark[];
 }
 
 /** One stored reference picture. */
@@ -75,6 +80,8 @@ export interface Check {
   type?: SheetType;
   /** The purge line of an earlier print lies on the sheet. */
   purge?: PurgeMark;
+  /** Something small that no reference shows lies on the sheet. */
+  scraps?: ScrapMark[];
   done: 'nothing' | 'warned' | 'paused';
   message?: string;
 }
