@@ -14,6 +14,8 @@ import (
 type scene struct {
 	sheet     bool    // a textured sheet covers the bed
 	bright    float64 // light factor, 1 is normal
+	stain     bool    // glue on the sheet, on one side only
+	satin     bool    // another sheet: smooth and darker
 	part      bool    // a part lies on the sheet
 	head      bool    // the print head hangs over the left of the bed
 	noiseSeed uint64
@@ -47,6 +49,17 @@ func (s scene) jpeg(t *testing.T) []byte {
 				if (y-h*45/100)/30 == 0 && y >= h*45/100 && (x/18)%2 == 0 && x > w*25/100 && x < w*75/100 {
 					v = 230
 				}
+			}
+
+			if s.satin && inBed {
+				v = 110
+				if y < h*36/100 && (x/12)%2 == 0 {
+					v = 160 // the print along its edge
+				}
+			}
+
+			if s.stain && x >= w*25/100 && x < w*34/100 && y >= h*70/100 && y < h*82/100 {
+				v = 100
 			}
 
 			if s.part && x >= w*55/100 && x < w*65/100 && y >= h*60/100 && y < h*72/100 {

@@ -21,6 +21,16 @@ export interface Result {
   pass: boolean;
 }
 
+/** One stored reference picture. */
+export interface Reference {
+  id: string;
+  /** The sheet it shows; empty for one taken before 0.1.1. */
+  name: string;
+  /** Bed height it was taken at, when the printer reported one. */
+  z?: number;
+  at: string;
+}
+
 /** One check of the bed. */
 export interface Check {
   at: string;
@@ -31,6 +41,9 @@ export interface Check {
   /** Bed height when the frames were taken, and of the reference. */
   z?: number;
   ref_z?: number;
+  /** The sheet that matched; sheet_sure is absent when another looks alike. */
+  sheet?: string;
+  sheet_sure?: boolean;
   done: 'nothing' | 'warned' | 'paused';
   message?: string;
 }
@@ -42,9 +55,7 @@ export interface Status {
   action: 'off' | 'warn' | 'pause';
   region: Region;
   tolerance: number;
-  reference: boolean;
-  /** Bed height the reference was taken at, when the printer reported one. */
-  reference_z?: number;
+  references: Reference[];
   last?: Check;
   can_pause: boolean;
   problem?: string;
@@ -74,8 +85,14 @@ const failure = async (response: Response): Promise<Error> => {
   return new Error(`HTTP ${response.status}`);
 };
 
-const ask = async (path: string, deviceId: string, method = 'GET', signal?: AbortSignal): Promise<Response> => {
-  const response = await fetch(route(path, deviceId), {
+const ask = async (
+  path: string,
+  deviceId: string,
+  method = 'GET',
+  signal?: AbortSignal,
+  extra = '',
+): Promise<Response> => {
+  const response = await fetch(route(path, deviceId, extra), {
     method,
     credentials: 'same-origin',
     signal: signal ?? null,
@@ -88,15 +105,36 @@ const ask = async (path: string, deviceId: string, method = 'GET', signal?: Abor
 export const readStatus = async (deviceId: string, signal?: AbortSignal): Promise<Status> =>
   (await (await ask('/status', deviceId, 'GET', signal)).json()) as Status;
 
-export const takeReference = async (deviceId: string): Promise<Status> =>
-  (await (await ask('/reference', deviceId, 'POST')).json()) as Status;
+/** Takes a picture now and stores it as a reference of the sheet name. */
+export const takeReference = async (deviceId: string, name: string): Promise<Status> =>
+  (await (
+    await ask('/reference', deviceId, 'POST', undefined, `&name=${encodeURIComponent(name)}`)
+  ).json()) as Status;
 
-export const removeReference = async (deviceId: string): Promise<Status> =>
-  (await (await ask('/reference', deviceId, 'DELETE')).json()) as Status;
+/** Stores the frame of the check seen at `at` as a reference of the sheet name. */
+export const acceptCheck = async (deviceId: string, name: string, at: string): Promise<Status> =>
+  (await (
+    await ask(
+      '/reference',
+      deviceId,
+      'POST',
+      undefined,
+      `&name=${encodeURIComponent(name)}&check=${encodeURIComponent(at)}`,
+    )
+  ).json()) as Status;
+
+export const removeReference = async (deviceId: string, id: string): Promise<Status> =>
+  (await (
+    await ask('/reference', deviceId, 'DELETE', undefined, `&id=${encodeURIComponent(id)}`)
+  ).json()) as Status;
 
 export const testNow = async (deviceId: string): Promise<Check> =>
   (await (await ask('/test', deviceId, 'POST')).json()) as Check;
 
-/** The address of a stored picture; stamp keeps the browser from caching it. */
-export const pictureUrl = (deviceId: string, which: 'reference' | 'last', stamp: number): string =>
-  route('/picture', deviceId, `&which=${which}&t=${stamp}`);
+/** The address of the last checked frame; stamp keeps the browser from caching it. */
+export const lastPictureUrl = (deviceId: string, stamp: number): string =>
+  route('/picture', deviceId, `&which=last&t=${stamp}`);
+
+/** The address of a reference picture. */
+export const referencePictureUrl = (deviceId: string, id: string): string =>
+  route('/picture', deviceId, `&which=reference&id=${encodeURIComponent(id)}`);

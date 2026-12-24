@@ -6,8 +6,8 @@ Bed Guard prüft beim Druckstart mit deiner Kamera das Druckbett. Fehlt das
 Druckblech oder liegt noch etwas darauf, warnt es auf der Seite des Druckers
 oder pausiert den Druck.
 
-**Stand:** früh (0.1.0, nicht veröffentlicht). Die Schwellwerte sind nur mit
-erzeugten Bildern geprüft. Bed Guard ist eine zusätzliche Prüfung und keine
+**Stand:** früh (0.1.1, nicht veröffentlicht). Die Schwellwerte sind mit
+erzeugten Bildern und wenigen echten von einem CORE One geprüft. Bed Guard ist eine zusätzliche Prüfung und keine
 Garantie: Verlass dich nicht darauf, um Drucke unbeaufsichtigt zu starten.
 
 Gebaut auf [Prusa Connect Local](https://github.com/prusa3d/prusa-connect) von
@@ -15,20 +15,23 @@ Prusa Research a.s.
 
 ## So funktioniert es
 
-1. Du nimmst im Tab **Bed Guard** des Druckers ein **Referenzbild** auf: leeres
-   Bett mit Blech.
+1. Du nimmst im Tab **Bed Guard** des Druckers **Referenzbilder** des leeren
+   Betts auf, eines oder mehrere je Druckblech, jeweils unter dem Namen des
+   Blechs. Sieht dasselbe Blech gedreht anders aus, zum Beispiel wegen
+   Klebestift, ist das ein weiteres Bild unter demselben Namen.
 2. Startet ein Druck (auch am Display des Druckers), wartet Bed Guard, bis das
-   Bett auf der Höhe der Referenz still steht (der Drucker meldet sie). Beim
-   Prusa CORE One wartet das Bett beim Aufheizen minutenlang auf Z 40, der Kopf
-   ist geparkt: dort die Referenz aufnehmen. Dann liest Bed Guard einige Bilder
-   im Abstand von einer halben Sekunde. Erreicht das Bett die Höhe nicht oder
-   endet der Druck vorher, wird nichts geprüft.
-3. Der Bettbereich jedes Bildes wird mit der Referenz verglichen: beide werden
-   auf ein kleines Graubild verkleinert, die Helligkeit wird angeglichen
-   (höchstens um den Faktor 2, damit ein fehlendes Blech nicht „weggerechnet“
-   wird), und das Bett wird in 12 × 8 Felder geteilt. Das beste Bild zählt, ein
-   Druckkopf in einem Bild lässt die Prüfung also nicht scheitern.
-4. Weicht mehr vom Bett ab, als die Toleranz erlaubt, **warnt** Bed Guard
+   Bett auf der Höhe einer Referenz still steht (der Drucker meldet sie). Ein
+   Prusa CORE One wartet beim Aufheizen auf Z 40. Dann liest Bed Guard einige
+   Bilder im Abstand von einer halben Sekunde. Erreicht das Bett die Höhe nicht
+   oder endet der Druck vorher, wird nichts geprüft.
+3. Der Bettbereich jedes Bildes wird mit jeder Referenz auf dieser Höhe
+   verglichen: beide werden auf ein kleines Graubild verkleinert, die Helligkeit
+   wird angeglichen (höchstens um den Faktor 2, damit ein fehlendes Blech nicht
+   „weggerechnet“ wird), und das Bett wird in 12 × 8 Felder geteilt. Die beste
+   Übereinstimmung zählt, ein Druckkopf in einem Bild lässt die Prüfung also
+   nicht scheitern. Sie **nennt auch das Druckblech** und sagt dazu, wenn zwei
+   Bleche fast gleich aussehen.
+4. Weicht mehr vom Bett von jeder Referenz ab, als die Toleranz erlaubt, **warnt** Bed Guard
    (Standard) oder **pausiert** den Druck.
 
 Prusa Connect Local bietet Erweiterungen keine Möglichkeit, einen Druck vor dem
@@ -55,9 +58,16 @@ während der Drucker aufheizt.
      ein Kamera-Konto, das nur den Strom sehen darf.
    - `printer`: Name oder ID des Druckers, auf den die Kamera schaut (bei nur
      einem Drucker leer lassen).
-3. Im Tab **Bed Guard** des Druckers: Blech auflegen, Platte freiräumen, das
-   Bett auf die Höhe fahren, auf der es nach dem Druckstart wartet (beim CORE
-   One Z 40), dann **Referenz aufnehmen**. Der Tab zeigt die Höhe an. **Jetzt prüfen** vergleicht sofort und pausiert nie.
+3. Im Tab **Bed Guard** des Druckers: Blech auflegen, Platte freiräumen, Namen
+   des Blechs eintragen. Beim CORE One **Bett anfahren und Referenz aufnehmen**
+   wählen: Nach der Bestätigung, dass die Platte frei ist, referenziert der
+   Drucker und senkt das Bett auf Z 40. Bei anderen Druckern das Bett auf die
+   Höhe fahren, auf der es nach dem Druckstart wartet, dann **Referenz
+   aufnehmen**. Für jedes Blech wiederholen, bis zu 12 Bilder. **Jetzt prüfen**
+   vergleicht sofort und pausiert nie.
+
+   Ein Fehlalarm lässt sich mit einem Klick als weitere Referenz merken. Vorher
+   das Bild ansehen: Was du annimmst, gilt ab dann als in Ordnung.
 4. Zeigt das Bild mehr als das Bett, `region` auf das Bett eingrenzen und die
    Referenz neu aufnehmen.
 5. Pausieren bei einem Befund: `action` auf `pause` stellen und im Tab

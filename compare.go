@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/jpeg"
 	"math"
+	"slices"
 )
 
 // The bed is compared as a small grey picture, thumbW × thumbH pixels, cut
@@ -25,6 +26,9 @@ const (
 	cellW  = thumbW / gridW
 	cellH  = thumbH / gridH
 )
+
+// scoreCells is how many of the worst cells make up Result.Score.
+const scoreCells = 4
 
 // maxGain is the largest brightness correction, as a factor either way.
 const maxGain = 2.0
@@ -49,6 +53,10 @@ type Result struct {
 	// GridW and GridH are the size of Cells.
 	GridW int `json:"grid_w"`
 	GridH int `json:"grid_h"`
+	// Score is how strongly the cells that differ most do so, in brightness
+	// steps: the mean of the worst scoreCells cells. It tells sheets apart
+	// that all pass.
+	Score float64 `json:"score"`
 	// Pass is true when Changed is within the tolerance.
 	Pass bool `json:"pass"`
 }
@@ -153,6 +161,7 @@ func compare(reference, current *thumb, opts compareOptions) (Result, error) {
 
 	res := Result{Cells: make([]bool, gridW*gridH), GridW: gridW, GridH: gridH}
 	changed := 0
+	means := make([]float64, 0, gridW*gridH)
 	gain := min(max(reference.mean/current.mean, 1/maxGain), maxGain)
 
 	for gy := range gridH {
@@ -165,13 +174,22 @@ func compare(reference, current *thumb, opts compareOptions) (Result, error) {
 				}
 			}
 
-			if sum/float64(cellW*cellH) > opts.CellThreshold {
+			means = append(means, sum/float64(cellW*cellH))
+
+			if means[len(means)-1] > opts.CellThreshold {
 				res.Cells[gy*gridW+gx] = true
 				changed++
 			}
 		}
 	}
 
+	slices.Sort(means)
+
+	for _, m := range means[len(means)-scoreCells:] {
+		res.Score += m / scoreCells
+	}
+
+	res.Score = math.Round(100*res.Score) / 100
 	res.Changed = math.Round(1000*float64(changed)/float64(gridW*gridH)) / 10
 	res.Pass = res.Changed <= opts.Tolerance
 

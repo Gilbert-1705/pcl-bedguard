@@ -2,7 +2,7 @@
 #
 #   make core      fetches the Prusa Connect Local source tree into .core
 #                  (Go SDK, component library for the browser part)
-#   make test      Go vet and tests
+#   make test      Go vet, Go tests and the test of the bed drive (Node)
 #   make check     type check of the browser part
 #   make ui-build  builds only the browser bundle into ui/dist (module.yaml
 #                  at its root, the bundle under ui/). The marketplace
@@ -61,6 +61,7 @@ ui-build: core
 
 test: core-sdk
 	go vet ./... && go test -count=1 ./...
+	node --test ui/src/position.test.ts
 
 check: core
 	cd ui && CI=true $(PNPM) install && $(PNPM) run check

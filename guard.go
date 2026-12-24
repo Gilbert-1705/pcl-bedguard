@@ -47,9 +47,15 @@ type Check struct {
 	// waits for the bed to reach the height of the reference.
 	Outcome string `json:"outcome"`
 	// Z is the bed height when the frames were taken, RefZ the height of the
-	// reference; nil when the printer reports none.
+	// reference that matched best; nil when the printer reports none.
 	Z    *float64 `json:"z,omitempty"`
 	RefZ *float64 `json:"ref_z,omitempty"`
+	// Sheet is the name of the sheet that matched, SheetSure false when
+	// another sheet matches nearly as well. Empty when nothing matched.
+	Sheet     string `json:"sheet,omitempty"`
+	SheetSure bool   `json:"sheet_sure,omitempty"`
+	// Reference is the id of the reference that matched best.
+	Reference string `json:"reference,omitempty"`
 	// Done is what the module did: nothing, warned or paused.
 	Done string `json:"done"`
 	// Message explains a skip, an error or a refused pause.
@@ -83,6 +89,8 @@ type guard struct {
 	last   *Check
 	// checking makes one check at a time.
 	checking sync.Mutex
+	// refs guards the stored references. It is taken after checking.
+	refs sync.Mutex
 	// stopWait ends the wait of the previous print start, if one is waiting.
 	stopWait context.CancelFunc
 
@@ -248,8 +256,8 @@ func (g *guard) onEvent(ctx context.Context, raw json.RawMessage, now time.Time)
 func (g *guard) startCheck(ctx context.Context, device, file string) {
 	g.defaults()
 
-	ref := g.store.readMeta(device).Z
-	if ref == nil || g.camera == nil || g.settings.Action == actionOff || !g.store.has(device, pictureReference) {
+	want := heights(g.references(device))
+	if len(want) == 0 || g.camera == nil || g.settings.Action == actionOff {
 		g.check(ctx, device, "print", file)
 
 		return
@@ -264,13 +272,23 @@ func (g *guard) startCheck(ctx context.Context, device, file string) {
 	g.stopWait = cancel
 	g.mu.Unlock()
 
+	at := make([]string, len(want))
+	for i, z := range want {
+		at[i] = fmt.Sprintf("%.1f", z)
+	}
+
+	var ref *float64
+	if len(want) == 1 {
+		ref = &want[0]
+	}
+
 	g.record(&Check{At: g.now(), Trigger: "print", File: file, Outcome: outcomeWaiting, Done: doneNothing, RefZ: ref,
-		Message: fmt.Sprintf("waiting for the bed to stand at %.1f mm, the height of the reference", *ref)})
+		Message: "waiting for the bed to stand at " + strings.Join(at, " or ") + " mm, the height of a reference"})
 
 	g.spawn(func() {
 		defer cancel()
 
-		ok, reason := g.waitForHeight(waitCtx, device, *ref)
+		ok, reason := g.waitForHeight(waitCtx, device, want)
 		if waitCtx.Err() != nil && ctx.Err() == nil {
 			// A newer start took over.
 			return
@@ -295,7 +313,7 @@ func (g *guard) check(ctx context.Context, device, trigger, file string) Check {
 
 	g.defaults()
 
-	c := Check{At: g.now(), Trigger: trigger, File: file, Done: doneNothing, RefZ: g.store.readMeta(device).Z}
+	c := Check{At: g.now(), Trigger: trigger, File: file, Done: doneNothing}
 
 	if z, _, err := bedHeight(ctx, g.devices, device); err == nil {
 		c.Z = &z
@@ -314,21 +332,14 @@ func (g *guard) check(ctx context.Context, device, trigger, file string) Check {
 		return c
 	}
 
-	refData, err := g.store.read(device, pictureReference)
-	if err != nil {
+	refs := g.references(device)
+	if len(refs) == 0 {
 		c.Outcome, c.Message = outcomeSkipped, "there is no reference picture yet; take one on the tab"
 
 		return c
 	}
 
-	opts := g.settings.compareOptions()
-
-	reference, err := thumbnail(refData, opts.Region)
-	if err != nil {
-		c.Outcome, c.Message = outcomeError, "the reference picture cannot be used: "+err.Error()
-
-		return c
-	}
+	refs, sameHeight := comparableAt(refs, c.Z)
 
 	frames, err := g.camera.grab(ctx, g.settings.Frames)
 	if err != nil {
@@ -339,46 +350,23 @@ func (g *guard) check(ctx context.Context, device, trigger, file string) Check {
 		return c
 	}
 
-	var (
-		best      *Result
-		bestFrame []byte
-		lastErr   error
-	)
-
-	for _, f := range frames {
-		current, err := thumbnail(f, opts.Region)
-		if err != nil {
-			lastErr = err
-
-			continue
-		}
-
-		res, err := compare(reference, current, opts)
-		if err != nil {
-			lastErr = err
-
-			continue
-		}
-
-		if best == nil || res.Changed < best.Changed {
-			best, bestFrame = &res, f
-		}
-	}
-
-	if best == nil {
-		c.Outcome, c.Message = outcomeError, "no frame could be compared: "+lastErr.Error()
+	found, err := g.bestMatch(device, refs, frames, g.settings.compareOptions())
+	if err != nil {
+		c.Outcome, c.Message = outcomeError, "no frame could be compared: "+err.Error()
 
 		return c
 	}
 
-	c.Result = best
+	best := found[0].result
+	c.Result, c.RefZ, c.Reference = &best, found[0].ref.Z, found[0].ref.ID
+	c.Sheet, c.SheetSure = sheetOf(found)
 
-	if err := g.store.write(device, pictureLast, bestFrame); err != nil {
+	if err := g.store.write(device, pictureLast, found[0].frame); err != nil {
 		g.log.WarnContext(ctx, "last picture not stored", "problem", err.Error())
 	}
 
-	if c.Z != nil && c.RefZ != nil && !atHeight(*c.Z, *c.RefZ) {
-		c.Message = fmt.Sprintf("the bed stands at %.1f mm, the reference was taken at %.1f mm; the result says little", *c.Z, *c.RefZ)
+	if !sameHeight {
+		c.Message = fmt.Sprintf("the bed stands at %.1f mm, no reference was taken at that height; the result says little", *c.Z)
 	}
 
 	if best.Pass {
@@ -388,7 +376,7 @@ func (g *guard) check(ctx context.Context, device, trigger, file string) Check {
 	}
 
 	c.Outcome = outcomeFail
-	c.Message = strings.TrimPrefix(c.Message+"; ", "; ") + fmt.Sprintf("%.1f %% of the bed differ from the reference (tolerance %d %%)", best.Changed, g.settings.Tolerance)
+	c.Message = strings.TrimPrefix(c.Message+"; ", "; ") + fmt.Sprintf("%.1f %% of the bed differ from the closest reference (tolerance %d %%)", best.Changed, g.settings.Tolerance)
 
 	if trigger != "print" {
 		return c

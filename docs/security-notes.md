@@ -21,10 +21,20 @@ it reads and writes, and why. The line numbers move; search for the names.
 - **Never paused:** a camera that does not answer, a picture that cannot be
   compared, a missing reference, a check by hand (`POST /test`), a print
   start that arrives more than two minutes late, and a print whose bed does
-  not reach the height of the reference within 15 minutes or that ends first.
+  not reach the height of a reference within 15 minutes or that ends first.
 - **Bed height:** the process reads the printer's `/axis/z` with `observe`
   (`height.go`), once a second while a print start waits, and stores the
-  height of the reference beside it (`reference.json`, mode 0600).
+  height of every reference in `references.json` (mode 0600).
+- **Moving the bed (CORE One only):** the tab can home the printer and lower the
+  bed before a reference is taken (`ui/src/position.ts`). The commands go from
+  the browser through the core's own API, under the name and the rights of the
+  person on the page; the process sends none of them and the extension needs no
+  further permission. A dialog asks first whether the plate is clear. Two verbs
+  are sent: `core.command.home`, then `core.command.move_z` with a distance
+  above 0 and at most 40 mm, which moves the bed away from the nozzle. Nothing
+  is sent unless the printer rests, and the drive ends when the state changes to
+  anything but rest or `BUSY`, or when the page is left. A home command already
+  sent runs to its end.
 
 ## Network: only the camera
 
@@ -80,10 +90,12 @@ differed, never the address or the credentials.
 
 ## Data it keeps
 
-In its own data directory, per printer: `reference.jpg` (taken by a person
-who may operate the printer) and `last.jpg` (the frame of the last check),
-each written atomically with mode 0600 into a folder named after the checked
-device id (`store.go`, pattern `^[A-Za-z0-9_-]{1,128}$`). The pictures show the
+In its own data directory, per printer: up to 12 `reference-<id>.jpg` (taken or
+accepted by a person who may operate the printer), `references.json` with the
+sheet name, height and time of each, and `last.jpg` (the frame of the last
+check), each written atomically with mode 0600 into a folder named after the checked
+device id (`store.go`, pattern `^[A-Za-z0-9_-]{1,128}$`; reference ids are random and
+match `^[0-9a-f]{8}$`, sheet names never become part of a path). The pictures show the
 print bed and whatever else the camera sees.
 
 ## Routes
@@ -99,10 +111,15 @@ The host takes `view_resource` on the instance before a GET and
 
 `GET /picture` answers only files that start like a JPEG, as `image/jpeg` with
 `nosniff`. `POST /reference` and `POST /test` read the camera only for the
-printer it looks at (setting `printer`), otherwise 409.
+printer it looks at (setting `printer`), otherwise 409. `POST /reference` with
+`check` keeps the frame of the last check without reading the camera; it needs
+that check's time, so a newer frame is never accepted unseen.
 
 ## Known limits
 
+- **More references accept more.** A bed passes when it matches any reference at
+  that height. A person who accepts a picture with something on the plate makes
+  that state pass; the tab shows every reference and can remove it.
 - **Not a guarantee.** A picture comparison can miss a thin part or a
   transparent film, and can fail on a changed camera position or light. Bed
   Guard is an extra check, not a reason to start prints unattended.

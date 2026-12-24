@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "bedguard",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "description": "The routes of the Bed Guard module. Every path is relative to the mount the host assigns. The host takes view_resource on the module's instance before a GET and operate_resource before any other method. A person sees a printer's pictures and checks only when they may observe it, and takes, removes or tests its reference only when they may operate it."
   },
   "paths": {
@@ -10,7 +10,7 @@
       "get": {
         "operationId": "read-status",
         "summary": "The setup and the last check of a printer",
-        "description": "Whether a camera is set, whether it looks at this printer, the action of a failed check, the compared region and the tolerance, whether a reference is stored and the bed height it was taken at (reference_z), the last check, whether the module itself may pause this printer (can_pause) and a setup problem such as a missing ffmpeg.",
+        "description": "Whether a camera is set, whether it looks at this printer, the action of a failed check, the compared region and the tolerance, the stored references (id, sheet name, bed height, time), the last check with the sheet it recognised, whether the module itself may pause this printer (can_pause) and a setup problem such as a missing ffmpeg.",
         "parameters": [
           {
             "name": "device",
@@ -63,7 +63,7 @@
     "/picture": {
       "get": {
         "operationId": "read-picture",
-        "summary": "The reference or the last checked frame of a printer",
+        "summary": "A reference or the last checked frame of a printer",
         "parameters": [
           {
             "name": "device",
@@ -85,6 +85,16 @@
                 "reference",
                 "last"
               ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "description": "The reference, with which=reference.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}$"
             }
           }
         ],
@@ -134,14 +144,14 @@
             }
           }
         },
-        "description": "A JPEG of the reference picture of the printer, or of the frame that matched best in its last check, as the camera sent it."
+        "description": "A JPEG of one reference picture of the printer (id), or of the frame that matched best in its last check, as the camera sent it."
       }
     },
     "/reference": {
       "post": {
         "operationId": "take-reference",
-        "summary": "Takes a reference picture of the empty bed now",
-        "description": "Reads one frame from the camera and stores it as the reference of the printer, with the bed height the printer reports. A print start is checked once the bed stands at that height. Put the sheet on, clear the plate and move the bed to that height first.",
+        "summary": "Stores one more reference picture of the empty bed",
+        "description": "Reads one frame from the camera and stores it as a reference of the sheet name, with the bed height the printer reports. A print start is checked once the bed stands at that height. With check, the frame of the last check is stored instead, if that check is still the last one.",
         "parameters": [
           {
             "name": "device",
@@ -151,6 +161,27 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "description": "The print sheet the picture shows, 1 to 40 characters.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "check",
+            "in": "query",
+            "required": false,
+            "description": "The time (at) of the last check, to keep its frame.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
             }
           }
         ],
@@ -167,7 +198,7 @@
             }
           },
           "409": {
-            "description": "No camera is set or it does not look at this printer.",
+            "description": "No camera is set, it does not look at this printer, there are 12 references already, or check is not the last check.",
             "content": {
               "application/json": {
                 "schema": {
@@ -200,7 +231,7 @@
             }
           },
           "400": {
-            "description": "device names no printer.",
+            "description": "device names no printer, or name or check is not valid.",
             "content": {
               "application/json": {
                 "schema": {
@@ -225,7 +256,7 @@
       },
       "delete": {
         "operationId": "remove-reference",
-        "summary": "Removes the reference picture",
+        "summary": "Removes one reference picture, or all",
         "parameters": [
           {
             "name": "device",
@@ -236,11 +267,21 @@
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]{1,128}$"
             }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "description": "The reference; all without it.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}$"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "The status without a reference.",
+            "description": "The status with the references that are left.",
             "content": {
               "application/json": {
                 "schema": {
@@ -271,9 +312,20 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "There is no such reference.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
           }
         },
-        "description": "Deletes the stored reference picture of the printer. Prints are not checked again until a new reference is taken."
+        "description": "Deletes the reference id of the printer, or all of them without id. Without any reference, prints are not checked."
       }
     },
     "/test": {

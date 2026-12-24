@@ -8,6 +8,16 @@ All notable changes to this extension. The format follows
 
 ### Added
 
+- 0.1.1: several references for each printer (up to 12), each under the name of
+  a print sheet. The best match counts, so a sheet that looks different when it
+  is turned around no longer fails once both sides were shown.
+- Every check names the sheet it recognised, and says so when another one looks
+  nearly the same.
+- "Move the bed and take a reference" (CORE One): after a confirmation the
+  printer homes and lowers the bed to Z 40, the height of the check.
+- A false alarm can be kept as another reference with one click.
+- The tab marks references taken at a height at which prints are never checked.
+- The single reference of 0.1.0 is taken over without a name.
 - 0.1.0, first version (not released yet).
 - Checks the bed when a print starts: a few frames from an RTSP stream (ffmpeg)
   or a JPEG snapshot address, compared with a reference picture of the empty

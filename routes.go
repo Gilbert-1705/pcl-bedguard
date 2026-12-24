@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"sync"
+	"time"
 
 	"github.com/prusa3d/prusa-connect/sdk/routesapi"
 )
@@ -32,10 +33,8 @@ type status struct {
 	Region rect `json:"region"`
 	// Tolerance is how much of the bed may differ, in percent.
 	Tolerance int `json:"tolerance"`
-	// Reference is true when a reference picture is stored.
-	Reference bool `json:"reference"`
-	// ReferenceZ is the bed height of the reference, if the printer reported one.
-	ReferenceZ *float64 `json:"reference_z,omitempty"`
+	// References are the stored reference pictures, oldest first.
+	References []reference `json:"references"`
 	// Last is the last check of this printer, if any.
 	Last *Check `json:"last,omitempty"`
 	// CanPause is true when the module itself may operate this printer,
@@ -75,8 +74,23 @@ func (s *service) routes() http.Handler {
 			return
 		}
 
-		data, err := s.guard.store.read(device, which)
-		if errors.Is(err, os.ErrNotExist) {
+		var (
+			data []byte
+			err  error
+		)
+
+		if which == pictureReference {
+			data, err = s.guard.store.readReference(device, req.URL.Query().Get("id"))
+		} else {
+			data, err = s.guard.store.read(device, which)
+		}
+
+		switch {
+		case errors.Is(err, errBadReference):
+			writeError(w, http.StatusBadRequest, "id names no reference")
+
+			return
+		case errors.Is(err, os.ErrNotExist):
 			writeError(w, http.StatusNotFound, "there is no such picture")
 
 			return
@@ -104,6 +118,27 @@ func (s *service) routes() http.Handler {
 			return
 		}
 
+		name, err := sheetName(req.URL.Query().Get("name"))
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+
+			return
+		}
+
+		// check= takes the frame of the last check instead of a new one.
+		if seen := req.URL.Query().Get("check"); seen != "" {
+			at, err := time.Parse(time.RFC3339Nano, seen)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "check is not a time")
+
+				return
+			}
+
+			s.stored(w, req, device, s.guard.rememberLast(device, name, at))
+
+			return
+		}
+
 		frames, err := s.guard.camera.grab(req.Context(), 1)
 		if err != nil {
 			writeError(w, http.StatusBadGateway, "the camera could not be read: "+err.Error())
@@ -117,25 +152,13 @@ func (s *service) routes() http.Handler {
 			return
 		}
 
-		if err = s.guard.store.write(device, pictureReference, frames[0]); err != nil {
-			writeError(w, http.StatusInternalServerError, "the reference could not be stored")
-
-			return
-		}
-
 		// The height the reference was taken at; a print start waits for it.
-		var m meta
+		r := reference{Name: name, At: time.Now().UTC()}
 		if z, _, err := bedHeight(req.Context(), s.guard.devices, device); err == nil {
-			m.Z = &z
+			r.Z = &z
 		}
 
-		if err = s.guard.store.writeMeta(device, m); err != nil {
-			writeError(w, http.StatusInternalServerError, "the reference could not be stored")
-
-			return
-		}
-
-		writeJSON(w, http.StatusOK, s.statusOf(req.Context(), device))
+		s.stored(w, req, device, s.guard.remember(device, r, frames[0]))
 	})
 
 	mux.HandleFunc("DELETE /reference", func(w http.ResponseWriter, req *http.Request) {
@@ -144,15 +167,15 @@ func (s *service) routes() http.Handler {
 			return
 		}
 
-		if err := s.guard.store.remove(device, pictureReference); err != nil {
-			writeError(w, http.StatusInternalServerError, "the reference could not be removed")
+		// Without an id all references go.
+		id := req.URL.Query().Get("id")
+		if id != "" && !validReference.MatchString(id) {
+			writeError(w, http.StatusBadRequest, "id names no reference")
 
 			return
 		}
 
-		s.guard.store.removeMeta(device)
-
-		writeJSON(w, http.StatusOK, s.statusOf(req.Context(), device))
+		s.stored(w, req, device, s.guard.forget(device, id))
 	})
 
 	mux.HandleFunc("POST /test", func(w http.ResponseWriter, req *http.Request) {
@@ -166,6 +189,22 @@ func (s *service) routes() http.Handler {
 	})
 
 	return mux
+}
+
+// stored answers the status after a change of the references, or why it failed.
+func (s *service) stored(w http.ResponseWriter, req *http.Request, device string, err error) {
+	switch {
+	case err == nil:
+		writeJSON(w, http.StatusOK, s.statusOf(req.Context(), device))
+	case errors.Is(err, errNoReference):
+		writeError(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, errTooMany), errors.Is(err, errNothingToStore):
+		writeError(w, http.StatusConflict, err.Error())
+	default:
+		// The error names a path on the server; it goes to the log only.
+		s.guard.log.WarnContext(req.Context(), "references not changed", "problem", err.Error())
+		writeError(w, http.StatusInternalServerError, "the references could not be changed")
+	}
 }
 
 // allowed reads ?device= and answers whether the person may do action on it.
@@ -212,9 +251,12 @@ func (s *service) statusOf(ctx context.Context, device string) status {
 		Action:     s.guard.settings.Action,
 		Region:     s.guard.settings.region,
 		Tolerance:  s.guard.settings.Tolerance,
-		Reference:  s.guard.store.has(device, pictureReference),
+		References: s.guard.references(device),
 		CanPause:   moduleMay(ctx, s.access, actionOperate, device),
-		ReferenceZ: s.guard.store.readMeta(device).Z,
+	}
+
+	if st.References == nil {
+		st.References = []reference{}
 	}
 
 	if st.Watched {

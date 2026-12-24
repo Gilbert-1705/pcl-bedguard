@@ -8,8 +8,10 @@ import (
 	"regexp"
 )
 
-// pictures keeps the reference and the last checked frame of each printer in
-// the data directory, as <data>/<device id>/reference.jpg and last.jpg.
+// pictures keeps the references and the last checked frame of each printer in
+// the data directory, as <data>/<device id>/reference-<id>.jpg with
+// references.json (references.go), and last.jpg. reference.jpg is the single
+// reference of 0.1.0.
 type pictures struct {
 	dir string
 }
@@ -66,7 +68,12 @@ func (p pictures) write(device, which string, data []byte) error {
 		return err
 	}
 
-	if err = os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+	return writeFile(file, data)
+}
+
+// writeFile replaces file in one step, readable only by the module.
+func writeFile(file string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
 		return err
 	}
 

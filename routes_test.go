@@ -54,8 +54,15 @@ func TestRoutesAskPerPrinter(t *testing.T) {
 		{"POST", "/reference?device=" + testDevice, "user:viewer", http.StatusForbidden},
 		{"POST", "/test?device=" + testDevice, "user:viewer", http.StatusForbidden},
 		{"DELETE", "/reference?device=" + testDevice, "user:viewer", http.StatusForbidden},
-		{"POST", "/reference?device=" + testDevice, "user:operator", http.StatusOK},
-		{"GET", "/picture?device=" + testDevice + "&which=reference", "user:viewer", http.StatusOK},
+		{"POST", "/reference?device=" + testDevice, "user:operator", http.StatusBadRequest},
+		{"POST", "/reference?name=%0a&device=" + testDevice, "user:operator", http.StatusBadRequest},
+		{"POST", "/reference?name=Textured&device=" + testDevice, "user:operator", http.StatusOK},
+		{"POST", "/reference?name=Textured&check=2026-12-24T10:00:00Z&device=" + testDevice, "user:operator", http.StatusConflict},
+		{"POST", "/reference?name=Textured&check=x&device=" + testDevice, "user:operator", http.StatusBadRequest},
+		{"GET", "/picture?device=" + testDevice + "&which=reference&id=../../x", "user:viewer", http.StatusBadRequest},
+		{"GET", "/picture?device=" + testDevice + "&which=reference&id=00000000", "user:viewer", http.StatusNotFound},
+		{"DELETE", "/reference?device=" + testDevice + "&id=../x", "user:operator", http.StatusBadRequest},
+		{"DELETE", "/reference?device=" + testDevice + "&id=00000000", "user:operator", http.StatusNotFound},
 		{"GET", "/picture?device=" + testDevice + "&which=../../x", "user:viewer", http.StatusBadRequest},
 		{"GET", "/picture?device=" + testDevice + "&which=last", "user:stranger", http.StatusForbidden},
 		{"POST", "/test?device=" + testDevice, "user:operator", http.StatusOK},
@@ -69,7 +76,7 @@ func TestRoutesAskPerPrinter(t *testing.T) {
 		}
 	}
 
-	if g.store.has(testDevice, pictureReference) {
+	if len(g.references(testDevice)) != 0 {
 		t.Error("DELETE /reference left the reference")
 	}
 }

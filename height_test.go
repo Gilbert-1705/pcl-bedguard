@@ -51,11 +51,7 @@ func newHeightGuard(t *testing.T, action string, frames [][]byte, z []float64, s
 	fakeClock(g)
 
 	ref := 40.0
-	if err := g.store.write(testDevice, pictureReference, scene{sheet: true}.jpeg(t)); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := g.store.writeMeta(testDevice, meta{Z: &ref}); err != nil {
+	if err := g.remember(testDevice, reference{Name: "Textured", Z: &ref}, scene{sheet: true}.jpeg(t)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -163,11 +159,11 @@ func TestTheReferenceKeepsItsHeight(t *testing.T) {
 	g.devices = &heightDevices{fakeDevices: *base, z: []float64{40}}
 	s := &service{guard: g, access: fakeAccess{"user:op operate " + testDevice: true, "user:op observe " + testDevice: true}}
 
-	if rec := call(t, s, "POST", "/reference?device="+testDevice, "user:op"); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"reference_z":40`) {
+	if rec := call(t, s, "POST", "/reference?name=Textured&device="+testDevice, "user:op"); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"name":"Textured","z":40`) {
 		t.Fatalf("POST /reference = %d %s", rec.Code, rec.Body)
 	}
 
-	if rec := call(t, s, "DELETE", "/reference?device="+testDevice, "user:op"); rec.Code != 200 || strings.Contains(rec.Body.String(), "reference_z") {
+	if rec := call(t, s, "DELETE", "/reference?device="+testDevice, "user:op"); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"references":[]`) {
 		t.Fatalf("DELETE /reference = %d %s", rec.Code, rec.Body)
 	}
 }

@@ -6,8 +6,8 @@ Bed Guard checks the print bed with your camera when a print starts. When the
 print sheet is missing or something is still lying on it, it warns you on the
 printer's page or pauses the print.
 
-**Status:** early (0.1.0, not released). Thresholds are tested with synthetic
-pictures only. Bed Guard is an extra check and no guarantee: do not rely on it
+**Status:** early (0.1.1, not released). Thresholds are tested with synthetic
+pictures and a few real ones from one CORE One. Bed Guard is an extra check and no guarantee: do not rely on it
 to start prints unattended.
 
 Built on [Prusa Connect Local](https://github.com/prusa3d/prusa-connect) by
@@ -15,20 +15,22 @@ Prusa Research a.s.
 
 ## How it works
 
-1. You take a **reference picture** of the empty bed with the sheet on, on the
-   printer's **Bed Guard** tab.
+1. On the printer's **Bed Guard** tab you take **reference pictures** of the
+   empty bed, one or more for each print sheet, each under the sheet's name.
+   The same sheet can look different when it is turned around, for example
+   because of glue: that is another picture under the same name.
 2. When a print starts (also one started on the printer's own screen), Bed Guard
-   waits until the bed stands still at the height the reference was taken at
-   (the printer reports it). On a Prusa CORE One the bed waits at Z 40 for
-   minutes while it heats up, with the head parked: take the reference there.
+   waits until the bed stands still at the height a reference was taken at (the
+   printer reports it). A Prusa CORE One waits at Z 40 while the bed heats up.
    Then it reads a few frames from the camera, half a second apart. If the bed
    does not reach that height, or the print ends first, nothing is checked.
-3. It compares the bed region of each frame with the reference: both are
-   scaled down to a small grey picture, the brightness is matched (at most by
-   a factor of 2, so a missing sheet is not "corrected away"), and the bed is cut
-   into 12 × 8 cells. The best frame counts, so a head that crosses one frame
-   does not fail the check.
-4. If more of the bed differs than the tolerance allows, Bed Guard **warns**
+3. It compares the bed region of each frame with every reference taken at that
+   height: both are scaled down to a small grey picture, the brightness is
+   matched (at most by a factor of 2, so a missing sheet is not "corrected
+   away"), and the bed is cut into 12 × 8 cells. The best match counts, so a
+   head that crosses one frame does not fail the check. It also **names the
+   sheet** that is on the bed, and says so when two sheets look alike.
+4. If more of the bed differs from every reference than the tolerance allows, Bed Guard **warns**
    (default) or **pauses** the print.
 
 Prusa Connect Local has no way for an extension to hold a print before it
@@ -55,9 +57,15 @@ heats up.
      camera account that can only view the stream.
    - `printer`: name or ID of the printer the camera looks at (empty with a
      single printer).
-3. On the printer's **Bed Guard** tab: put the sheet on, clear the plate, move
-   the bed to the height where it waits after a print starts (Z 40 on a CORE
-   One), then **Take reference**. The tab shows the height it was taken at. **Check now** compares at once and never pauses.
+3. On the printer's **Bed Guard** tab: put the sheet on, clear the plate, type
+   the sheet's name. On a CORE One press **Move the bed and take a reference**:
+   after you confirm that the plate is clear, the printer homes and lowers the
+   bed to Z 40. On other printers move the bed to the height where it waits
+   after a print starts, then **Take reference**. Repeat for every sheet, up to
+   12 pictures. **Check now** compares at once and never pauses.
+
+   A failed check that was a false alarm can be kept as another reference with
+   one click. Look at the picture first: what you accept passes from then on.
 4. Narrow `region` to the bed if the picture shows more than the bed, then
    take the reference again.
 5. To pause on a failed check: set `action` to `pause`, and on the tab
@@ -101,7 +109,7 @@ make release   # release/bedguard/ and release/bedguard-<version>.tar.gz
 Install from a release folder:
 
 ```sh
-prusa-connect module add github.com/gilbert-1705/pcl-bedguard@0.1.0 -from release/bedguard -approve
+prusa-connect module add github.com/gilbert-1705/pcl-bedguard@0.1.1 -from release/bedguard -approve
 ```
 
 ## License

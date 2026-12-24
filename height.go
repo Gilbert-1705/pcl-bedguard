@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/prusa3d/prusa-connect/sdk/deviceapi"
@@ -32,7 +33,8 @@ const (
 	heightPoll = time.Second
 )
 
-// meta is what is stored beside a printer's reference picture.
+// meta is what 0.1.0 stored beside its single reference picture; read once to
+// take that reference over (references.go).
 type meta struct {
 	// Z is the bed height the reference was taken at, nil when the printer
 	// did not report one.
@@ -66,25 +68,6 @@ func (p pictures) readMeta(device string) meta {
 	}
 
 	return m
-}
-
-func (p pictures) writeMeta(device string, m meta) error {
-	file, err := p.metaPath(device)
-	if err != nil {
-		return err
-	}
-
-	data, err := json.Marshal(m)
-	if err != nil {
-		return err
-	}
-
-	tmp := file + ".tmp"
-	if err = os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-
-	return os.Rename(tmp, file)
 }
 
 func (p pictures) removeMeta(device string) {
@@ -124,15 +107,16 @@ func atHeight(z, want float64) bool { return math.Abs(z-want) <= heightTolerance
 // stoppedStates are printer states in which the print that started is over.
 var stoppedStates = map[string]bool{"IDLE": true, "FINISHED": true, "STOPPED": true, "READY": true, "ERROR": true}
 
-// waitForHeight waits until the bed has stood at want for heightSteady. It
-// answers false with a reason when the print ends, the wait runs out or ctx
+// waitForHeight waits until the bed has stood at one of the wanted heights for
+// heightSteady. It answers false with a reason when the print ends, the wait runs out or ctx
 // ends. sleep is time.Sleep in a running module; tests shorten it.
-func (g *guard) waitForHeight(ctx context.Context, device string, want float64) (bool, string) {
+func (g *guard) waitForHeight(ctx context.Context, device string, want []float64) (bool, string) {
 	start := g.now()
 	deadline := start.Add(heightWait)
 
 	var (
 		since   time.Time
+		at      = -1 // which wanted height the bed stands at
 		running bool // the printer was seen printing since the start
 	)
 
@@ -144,13 +128,14 @@ func (g *guard) waitForHeight(ctx context.Context, device string, want float64) 
 			since = time.Time{}
 		case stoppedStates[state]:
 			if running || g.now().Sub(start) >= startGrace {
-				return false, "the print ended before the bed reached the height of the reference"
+				return false, "the print ended before the bed reached the height of a reference"
 			}
 
 			since = time.Time{}
-		case atHeight(z, want):
-			if since.IsZero() {
-				since = g.now()
+		case slices.ContainsFunc(want, func(w float64) bool { return atHeight(z, w) }):
+			now := slices.IndexFunc(want, func(w float64) bool { return atHeight(z, w) })
+			if since.IsZero() || now != at {
+				since, at = g.now(), now
 			}
 
 			if g.now().Sub(since) >= heightSteady {
@@ -165,7 +150,7 @@ func (g *guard) waitForHeight(ctx context.Context, device string, want float64) 
 		}
 
 		if g.now().After(deadline) {
-			return false, "the bed did not reach the height of the reference in time"
+			return false, "the bed did not reach the height of a reference in time"
 		}
 
 		if err := g.sleep(ctx, heightPoll); err != nil {
