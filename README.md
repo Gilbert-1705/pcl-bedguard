@@ -6,7 +6,7 @@ Bed Guard checks the print bed with your camera when a print starts. When the
 print sheet is missing or something is still lying on it, it warns you on the
 printer's page or pauses the print.
 
-**Status:** early (0.1.7, not released). Thresholds are tested with synthetic
+**Status:** early (0.1.8, not released). Thresholds are tested with synthetic
 pictures and a few real ones from one CORE One. Bed Guard is an extra check and no guarantee: do not rely on it
 to start prints unattended.
 
@@ -46,7 +46,13 @@ Prusa Research a.s.
    and more at the rear. Anything as bright as the sheet around it is not seen,
    nor crumbs, nor what lies under the gantry. New glue can be
    reported once; keep the picture as a reference then.
-5. If more of the bed differs from every reference than the tolerance allows, or a purge line or something small is found, Bed Guard **warns**
+5. At a print start it also looks whether the **material can damage the sheet**
+   (setting `material_check`, on by default): PETG or flexible filament on the
+   smooth sheet. The sheet is known from its print or the matching reference, the
+   material from the print file. Glue cannot be seen: if there is some, go on
+   with the print. When a file names different materials for several tools, the
+   tab only tells. An unknown sheet or material is reported as not checked.
+6. If more of the bed differs from every reference than the tolerance allows, a purge line or something small is found, or the material can damage the sheet, Bed Guard **warns**
    (default) or **pauses** the print.
 
 Prusa Connect Local has no way for an extension to hold a print before it
@@ -103,6 +109,7 @@ heats up.
 | `camera_username`, `camera_password` | empty | Camera credentials, if needed. |
 | `printer` | empty | Name or ID of the printer the camera looks at. |
 | `action` | `warn` | `off`, `warn` or `pause`. |
+| `material_check` | `true` | Also check at a print start whether the material can damage the sheet. Needs the permission given on the tab. |
 | `region` | `0,0,100,100` | Bed region in percent of the picture: left, top, width, height. |
 | `tolerance` | `2` | Share of the bed (percent of the cells) that may differ. One cell is about 1 %. |
 | `sensitivity` | `50` | 1 (only large changes count) to 100 (small changes count too). 50 is a mean difference of about 13 brightness steps per cell. |
@@ -114,7 +121,8 @@ heats up.
 - **observe:** follow print starts and read the printers.
 - **operate:** only as a ceiling. The install gives it on no printer. The tab's
   switch writes the `operator` grant for this extension on one printer. That
-  grant would allow every printer command; Bed Guard sends only `pause_print`.
+  grant would allow every printer command; Bed Guard sends only `pause_print` and,
+  for the material check, asks about the print file.
 
 Details for operators and reviewers: [docs/security-notes.md](docs/security-notes.md).
 
@@ -132,7 +140,7 @@ make release   # release/bedguard/ and release/bedguard-<version>.tar.gz
 Install from a release folder:
 
 ```sh
-prusa-connect module add github.com/gilbert-1705/pcl-bedguard@0.1.7 -from release/bedguard -approve
+prusa-connect module add github.com/gilbert-1705/pcl-bedguard@0.1.8 -from release/bedguard -approve
 ```
 
 ## License

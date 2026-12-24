@@ -29,6 +29,7 @@ type devices interface {
 	List(ctx context.Context, params deviceapi.ListParams) (deviceapi.Page, error)
 	Get(ctx context.Context, params deviceapi.GetParams) (deviceapi.Device, error)
 	Command(ctx context.Context, params deviceapi.CommandParams) (deviceapi.Result, error)
+	Files(ctx context.Context, params deviceapi.FilesParams) (deviceapi.Listing, error)
 }
 
 // subscribeFunc opens the host's event stream, as busapi.Subscribe does.
@@ -64,6 +65,9 @@ type Check struct {
 	// shows (scrap.go), empty when nothing was seen. It fails a check on its
 	// own and is looked for only when the comparison passes.
 	Scraps []scrapMark `json:"scraps,omitempty"`
+	// Material is what the material check of a print start found (material.go),
+	// nil when none was made. The verdict risk fails a check on its own.
+	Material *materialCheck `json:"material,omitempty"`
 	// Reference is the id of the reference that matched best.
 	Reference string `json:"reference,omitempty"`
 	// Done is what the module did: nothing, warned or paused.
@@ -258,18 +262,18 @@ func (g *guard) onEvent(ctx context.Context, raw json.RawMessage, now time.Time)
 		return
 	}
 
-	g.startCheck(ctx, device, file)
+	g.startCheck(ctx, device, file, job.Path)
 }
 
 // startCheck checks the bed for a print start. With a reference height it
 // first waits, without blocking the event stream, until the bed stands at
 // that height; a new start ends the wait of the previous one.
-func (g *guard) startCheck(ctx context.Context, device, file string) {
+func (g *guard) startCheck(ctx context.Context, device, file, path string) {
 	g.defaults()
 
 	want := heights(g.references(device))
 	if len(want) == 0 || g.camera == nil || g.settings.Action == actionOff {
-		g.check(ctx, device, "print", file)
+		g.checkPrint(ctx, device, "print", file, path)
 
 		return
 	}
@@ -312,13 +316,18 @@ func (g *guard) startCheck(ctx context.Context, device, file string) {
 			return
 		}
 
-		g.check(waitCtx, device, "print", file)
+		g.checkPrint(waitCtx, device, "print", file, path)
 	})
 }
 
 // check grabs frames, compares them with the reference and acts on a print
 // start. A check by hand ("test") never pauses.
 func (g *guard) check(ctx context.Context, device, trigger, file string) Check {
+	return g.checkPrint(ctx, device, trigger, file, "")
+}
+
+// checkPrint is check for a print whose file lies at path on the printer.
+func (g *guard) checkPrint(ctx context.Context, device, trigger, file, path string) Check {
 	g.checking.Lock()
 	defer g.checking.Unlock()
 
@@ -382,6 +391,18 @@ func (g *guard) check(ctx context.Context, device, trigger, file string) Check {
 		}
 	}
 
+	if trigger == "print" && g.settings.MaterialCheck {
+		// The print on the sheet now counts, then that of the reference it matches.
+		sheet := c.Type
+		if sheet == "" && best.Pass {
+			sheet = found[0].ref.Type
+		}
+
+		c.Material = g.checkMaterial(ctx, device, path, file, sheet)
+	}
+
+	risk := c.Material != nil && c.Material.Verdict == materialRisk
+
 	if err := g.store.write(device, pictureLast, found[0].frame); err != nil {
 		g.log.WarnContext(ctx, "last picture not stored", "problem", err.Error())
 	}
@@ -390,7 +411,7 @@ func (g *guard) check(ctx context.Context, device, trigger, file string) Check {
 		c.Message = fmt.Sprintf("the bed stands at %.1f mm, no reference was taken at that height; the result says little", *c.Z)
 	}
 
-	if best.Pass && c.Purge == nil && c.Scraps == nil {
+	if best.Pass && c.Purge == nil && c.Scraps == nil && !risk {
 		c.Outcome = outcomePass
 
 		return c
@@ -401,6 +422,10 @@ func (g *guard) check(ctx context.Context, device, trigger, file string) Check {
 	var why []string
 	if c.Message != "" {
 		why = append(why, c.Message)
+	}
+
+	if risk {
+		why = append(why, strings.Join(c.Material.Materials, ", ")+" can damage the "+c.Material.Sheet+" sheet without a layer of glue")
 	}
 
 	if c.Purge != nil {
@@ -422,7 +447,7 @@ func (g *guard) check(ctx context.Context, device, trigger, file string) Check {
 	}
 
 	c.Done = doneWarned
-	g.log.WarnContext(ctx, "bed check failed", "device", device, "changed_percent", best.Changed, "purge_line", c.Purge != nil, "scraps", c.Scraps != nil)
+	g.log.WarnContext(ctx, "bed check failed", "device", device, "changed_percent", best.Changed, "purge_line", c.Purge != nil, "scraps", c.Scraps != nil, "material_risk", risk)
 
 	if g.settings.Action == actionPause {
 		result, err := g.devices.Command(ctx, deviceapi.CommandParams{ID: device, Verb: verbPause})

@@ -34,6 +34,18 @@ type fakeDevices struct {
 	items    []deviceapi.Device
 	commands []deviceapi.CommandParams
 	refuse   error
+	// files answers Files, live and held; asked are the paths asked for.
+	files func(deviceapi.FilesParams) (deviceapi.Listing, error)
+	asked []deviceapi.FilesParams
+}
+
+func (d *fakeDevices) Files(_ context.Context, p deviceapi.FilesParams) (deviceapi.Listing, error) {
+	d.asked = append(d.asked, p)
+	if d.files == nil {
+		return deviceapi.Listing{}, errors.New("no file")
+	}
+
+	return d.files(p)
 }
 
 func (d *fakeDevices) List(context.Context, deviceapi.ListParams) (deviceapi.Page, error) {

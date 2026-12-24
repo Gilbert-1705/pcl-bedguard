@@ -22,6 +22,9 @@ type Settings struct {
 	Sensitivity    int    `json:"sensitivity"`
 	Frames         int    `json:"frames"`
 	FFmpeg         string `json:"ffmpeg"`
+	// MaterialCheck looks at a print start whether the material can damage the
+	// sheet (material.go).
+	MaterialCheck bool `json:"material_check"`
 
 	region rect
 }

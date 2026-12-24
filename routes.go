@@ -38,6 +38,9 @@ type status struct {
 	OnSheet []string       `json:"on_sheet,omitempty"`
 	// Tolerance is how much of the bed may differ, in percent.
 	Tolerance int `json:"tolerance"`
+	// MaterialCheck is true when a print start is also checked for a material
+	// that can damage the sheet.
+	MaterialCheck bool `json:"material_check"`
 	// References are the stored reference pictures, oldest first.
 	References []reference `json:"references"`
 	// Last is the last check of this printer, if any.
@@ -288,13 +291,14 @@ func (s *service) watched(w http.ResponseWriter, device string) bool {
 
 func (s *service) statusOf(ctx context.Context, device string) status {
 	st := status{
-		Configured: s.guard.camera != nil,
-		Watched:    s.guard.boundDevice() == device,
-		Action:     s.guard.settings.Action,
-		Region:     s.guard.settings.region,
-		Tolerance:  s.guard.settings.Tolerance,
-		References: s.guard.references(device),
-		CanPause:   moduleMay(ctx, s.access, actionOperate, device),
+		Configured:    s.guard.camera != nil,
+		Watched:       s.guard.boundDevice() == device,
+		Action:        s.guard.settings.Action,
+		Region:        s.guard.settings.region,
+		Tolerance:     s.guard.settings.Tolerance,
+		MaterialCheck: s.guard.settings.MaterialCheck,
+		References:    s.guard.references(device),
+		CanPause:      moduleMay(ctx, s.access, actionOperate, device),
 	}
 
 	if st.References == nil {

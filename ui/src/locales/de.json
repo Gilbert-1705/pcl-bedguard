@@ -29,7 +29,7 @@
   "tab.outcome.error": "Die Prüfung konnte nicht laufen.",
   "tab.done.paused": " Der Druck wurde pausiert.",
   "tab.grantTitle": "Pausieren",
-  "tab.grantHint": "Zum Pausieren braucht die Erweiterung das Recht, diesen Drucker zu bedienen. Damit könnte sie jeden Druckerbefehl senden, nicht nur Pause; sie sendet nur Pause. Erteilen und zurücknehmen kann nur, wer den Drucker administriert.",
+  "tab.grantHint": "Zum Pausieren braucht die Erweiterung das Recht, diesen Drucker zu bedienen. Damit könnte sie jeden Druckerbefehl senden. Sie sendet nur Pause und fragt für den Material-Check nach der Druckdatei. Erteilen und zurücknehmen kann nur, wer den Drucker administriert.",
   "tab.allow": "Erweiterung darf diesen Drucker pausieren",
   "tab.withdraw": "Recht zurücknehmen",
   "tab.pauseAllowed": "Die Erweiterung darf diesen Drucker jetzt pausieren.",
@@ -82,5 +82,12 @@
   "tab.purgeAskHint": "Linie entfernen und das Bild neu aufnehmen. Wird ein Bild mit Linie gespeichert, übersieht Bed Guard sie ab dann. Nur behalten, wenn das Markierte auf das Blech selbst aufgedruckt ist.",
   "tab.purgeKeep": "Gehört zum Blech, Bild behalten",
   "tab.scrapsFound": "Auf dem Blech liegt etwas Kleines, das keine Referenz zeigt. Bitte vor dem Drucken nachsehen.",
-  "tab.scrapsAsk": "Das rot Markierte zeigt keine Referenz. Nur speichern, wenn es zum Blech gehört, etwa Klebestift. Bed Guard meldet es ab dann nicht mehr."
+  "tab.scrapsAsk": "Das rot Markierte zeigt keine Referenz. Nur speichern, wenn es zum Blech gehört, etwa Klebestift. Bed Guard meldet es ab dann nicht mehr.",
+  "tab.onlyWarns": "Pausieren ist erlaubt, die Einstellung action steht aber auf warn: Der Druck läuft bei einem Problem weiter.",
+  "tab.materialOn": "Der Material-Check ist an.",
+  "tab.materialOff": "Der Material-Check ist aus.",
+  "tab.material.risk": "{material} auf dem Blech „{sheet}“ kann das Blech beim Ablösen beschädigen. Nur mit Klebestift weiterdrucken oder das Blech wechseln.",
+  "tab.material.some": "Die Datei nennt mehrere Materialien ({material}). Mindestens eines davon kann das Blech „{sheet}“ beschädigen. Welches gedruckt wird, sagt sie nicht, bitte prüfen.",
+  "tab.material.fine": "Material-Check: kein bekanntes Risiko auf dem Blech „{sheet}“.",
+  "tab.material.unknown": "Material nicht geprüft: {problem}."
 }

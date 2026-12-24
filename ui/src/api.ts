@@ -63,6 +63,14 @@ export interface Reference {
   type?: SheetType;
 }
 
+/** What the material check of a print start found. */
+export interface MaterialCheck {
+  verdict: 'risk' | 'some' | 'fine' | 'unknown';
+  sheet?: SheetType;
+  materials?: string[];
+  problem?: string;
+}
+
 /** One check of the bed. */
 export interface Check {
   at: string;
@@ -82,6 +90,8 @@ export interface Check {
   purge?: PurgeMark;
   /** Something small that no reference shows lies on the sheet. */
   scraps?: ScrapMark[];
+  /** Only at a print start, and only when the setting is on. */
+  material?: MaterialCheck;
   done: 'nothing' | 'warned' | 'paused';
   message?: string;
 }
@@ -97,6 +107,7 @@ export interface Status {
   /** Ids of the references that are compared only on the sheet. */
   on_sheet?: string[];
   tolerance: number;
+  material_check: boolean;
   references: Reference[];
   last?: Check;
   can_pause: boolean;

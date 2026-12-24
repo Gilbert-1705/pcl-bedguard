@@ -18,6 +18,13 @@ it reads and writes, and why. The line numbers move; search for the names.
   back. The process sends one command: `core.command.pause_print`
   (`guard.go`, `verbPause`), only after a failed check at a print start, and
   only when the setting `action` is `pause`.
+- **Asking about the print file** (`material.go`, setting `material_check`): at a
+  print start, and only when a sheet with a rule is on the bed, the process asks
+  the printer about the file of that print (`device.files`, one path, the one the
+  start named). The core takes `operate` for it, because it puts a question on
+  the printer's line. Used are the name and the material the slicer wrote. No
+  file content is read. The materials are shown to whoever may observe the
+  printer, on the tab and in `GET /status`.
 - **Never paused:** a camera that does not answer, a picture that cannot be
   compared, a missing reference, a check by hand (`POST /test`), a print
   start that arrives more than two minutes late, and a print whose bed does
@@ -137,6 +144,13 @@ it needs its time, so a newer frame is never accepted unseen.
   into real pictures. Not seen: crumbs, threads shorter than about 60 pixels,
   light grey on the brightly lit front, the thinnest dark threads on the dim
   rear in part, and anything under the gantry.
+- **Material check** (`material.go`): one rule so far, PETG and flexible filament
+  on the smooth sheet, as Prusa warns. Glue cannot be seen, so a person decides.
+  A file names a material for every tool, not the one that is printed: with
+  different ones the tab only tells and nothing is paused. A sheet whose print
+  cannot be read, and that matches no reference that shows it, is not checked.
+  The smooth sheet was tested with drawn pictures only. After a pause nothing is
+  checked again when the print goes on.
 - **Same colour as the sheet.** A part in the colour and brightness of the
   sheet is seen only by its edges and shadow, and can be missed.
 - **More references accept more.** A bed passes when it matches any reference at

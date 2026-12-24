@@ -290,7 +290,8 @@
 
   /** The cells alone match; the purge line or something small failed the check. */
   const otherwise = $derived(
-    check?.result?.pass === true && (check.purge !== undefined || check.scraps !== undefined),
+    check?.result?.pass === true &&
+      (check.purge !== undefined || check.scraps !== undefined || check.material?.verdict === 'risk'),
   );
 
   const outcomeClass = (c: Check): string =>
@@ -384,7 +385,10 @@
       {t(`tab.action.${status.action}`)}
       {#if status.action === 'pause' && !status.can_pause}
         <span class="text-destructive">{t('tab.pauseMissing')}</span>
+      {:else if status.action === 'warn' && status.can_pause}
+        <span class="text-foreground" data-part="only-warns">{t('tab.onlyWarns')}</span>
       {/if}
+      {t(status.material_check ? 'tab.materialOn' : 'tab.materialOff')}
     </p>
 
     <section class="flex flex-col gap-2">
@@ -555,6 +559,20 @@
     {#if check}
       <section class="flex flex-col gap-2" data-part="last-check">
         <h3 class="font-medium">{t(check.trigger === 'test' ? 'tab.lastTest' : 'tab.lastPrint')}</h3>
+        {#if check.material}
+          <p
+            class={check.material.verdict === 'risk' || check.material.verdict === 'some'
+              ? 'font-medium text-destructive'
+              : 'text-muted-foreground'}
+            data-part="material"
+          >
+            {t(`tab.material.${check.material.verdict}`, {
+              material: (check.material.materials ?? []).join(', '),
+              sheet: check.material.sheet ? t(`tab.type.${check.material.sheet}`) : '',
+              problem: check.material.problem ?? '',
+            })}
+          </p>
+        {/if}
         {#if check.purge}
           <p class="font-medium text-destructive" data-part="purge">{t('tab.purgeFound')}</p>
         {/if}
@@ -603,7 +621,7 @@
             {@render line(check.purge)}
             {@render scraps(check.scraps)}
           </div>
-          {#if check.outcome === 'fail'}
+          {#if check.outcome === 'fail' && !(check.result.pass && !check.purge && !check.scraps)}
             <p class="text-xs text-muted-foreground">{t(check.purge ? 'tab.purgeAskHint' : 'tab.acceptHint')}</p>
             <div>
               <Button

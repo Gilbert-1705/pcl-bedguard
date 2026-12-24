@@ -29,7 +29,7 @@
   "tab.outcome.error": "The check could not run.",
   "tab.done.paused": " The print was paused.",
   "tab.grantTitle": "Pausing",
-  "tab.grantHint": "To pause a print, the extension needs the permission to operate this printer. It can then send every printer command, not only pause; it only sends pause. Only somebody who administers the printer can give it or take it back.",
+  "tab.grantHint": "To pause a print, the extension needs the permission to operate this printer. It could then send every printer command. It only sends pause, and asks about the print file for the material check. Only somebody who administers the printer can give it or take it back.",
   "tab.allow": "Allow the extension to pause this printer",
   "tab.withdraw": "Take the permission back",
   "tab.pauseAllowed": "The extension may pause this printer now.",
@@ -82,5 +82,12 @@
   "tab.purgeAskHint": "Remove the line and take the picture again. A picture kept with it makes Bed Guard miss the line from then on. Keep it only if what is marked is printed on the sheet itself.",
   "tab.purgeKeep": "It belongs to the sheet, keep the picture",
   "tab.scrapsFound": "Something small lies on the sheet that no reference shows. Have a look before you print.",
-  "tab.scrapsAsk": "No reference shows what is marked red. Keep the picture only if it belongs to the sheet, such as glue. Bed Guard does not report it from then on."
+  "tab.scrapsAsk": "No reference shows what is marked red. Keep the picture only if it belongs to the sheet, such as glue. Bed Guard does not report it from then on.",
+  "tab.onlyWarns": "Pausing is allowed, but the setting action is warn: a print goes on when there is a problem.",
+  "tab.materialOn": "The material check is on.",
+  "tab.materialOff": "The material check is off.",
+  "tab.material.risk": "{material} on the {sheet} sheet can damage it when the print comes off. Go on only with a layer of glue, or change the sheet.",
+  "tab.material.some": "The file names several materials ({material}). At least one of them can damage the {sheet} sheet. It does not say which one is printed, please check.",
+  "tab.material.fine": "Material check: no known risk on the {sheet} sheet.",
+  "tab.material.unknown": "Material not checked: {problem}."
 }

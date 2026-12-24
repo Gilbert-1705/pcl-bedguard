@@ -6,7 +6,7 @@ Bed Guard prüft beim Druckstart mit deiner Kamera das Druckbett. Fehlt das
 Druckblech oder liegt noch etwas darauf, warnt es auf der Seite des Druckers
 oder pausiert den Druck.
 
-**Stand:** früh (0.1.7, nicht veröffentlicht). Die Schwellwerte sind mit
+**Stand:** früh (0.1.8, nicht veröffentlicht). Die Schwellwerte sind mit
 erzeugten Bildern und wenigen echten von einem CORE One geprüft. Bed Guard ist eine zusätzliche Prüfung und keine
 Garantie: Verlass dich nicht darauf, um Drucke unbeaufsichtigt zu starten.
 
@@ -47,8 +47,16 @@ Prusa Research a.s.
    mehr. Was so hell ist wie das Blech darum herum, wird nicht erkannt, ebenso
    Krümel und alles unter der X-Achse. Neuer
    Klebestift kann einmal gemeldet werden; dann das Bild als Referenz merken.
-5. Weicht mehr vom Bett von jeder Referenz ab, als die Toleranz erlaubt, oder
-   liegt eine Purge-Linie oder ein kleiner Rest auf dem Blech, **warnt** Bed Guard
+5. Beim Druckstart prüft er außerdem, ob das **Material das Blech beschädigen
+   kann** (Einstellung `material_check`, von Anfang an an): PETG oder flexibles
+   Filament auf dem glatten Blech. Das Blech kennt er vom Aufdruck oder von der
+   passenden Referenz, das Material aus der Druckdatei. Klebestift sieht er
+   nicht: Ist welcher drauf, den Druck einfach fortsetzen. Nennt eine Datei für
+   mehrere Werkzeuge verschiedene Materialien, weist der Tab nur darauf hin.
+   Unbekanntes Blech oder Material meldet er als nicht geprüft.
+6. Weicht mehr vom Bett von jeder Referenz ab, als die Toleranz erlaubt, liegt
+   eine Purge-Linie oder ein kleiner Rest auf dem Blech oder kann das Material
+   das Blech beschädigen, **warnt** Bed Guard
    (Standard) oder **pausiert** den Druck.
 
 Prusa Connect Local bietet Erweiterungen keine Möglichkeit, einen Druck vor dem

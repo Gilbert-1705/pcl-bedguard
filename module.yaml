@@ -11,14 +11,14 @@
 # see README.md.
 #
 # Install from a release folder (see README.md):
-#   prusa-connect module add github.com/gilbert-1705/pcl-bedguard@0.1.7 -from <release> -approve
+#   prusa-connect module add github.com/gilbert-1705/pcl-bedguard@0.1.8 -from <release> -approve
 
 name: bedguard
 title: Bed Guard
 summary: Checks the print bed with the camera when a print starts and warns or pauses the printer when the sheet is missing or the plate is not clear. Works with RTSP or snapshot cameras; RTSP needs ffmpeg on the server.
 codeowner: Gilbert-1705
 kind: sink
-version: 0.1.7
+version: 0.1.8
 license: MIT
 contract_major: 1
 openapi: openapi.json
@@ -35,13 +35,17 @@ require:
   core-device.get: "*"
   # Pauses a print when the check fails and action is pause (guard.go).
   core-device.command: "*"
+  # Asks the printer at a print start which material the file is made for, only
+  # when a sheet with a rule is on the bed (material.go). Takes operate.
+  core-device.files: "*"
   core-bus.subscribe: "*"
   # The tab shows a printer's pictures only to a person who may observe it,
   # and takes a reference only for a person who may operate it (access.go).
   core-access.check: "*"
 
 # observe: follow the starts of prints and read the printers.
-# operate: the ceiling for pausing a print as the module itself. The install
+# operate: the ceiling for pausing a print, and for asking the printer which
+# material a print file is made for, as the module itself. The install
 # gives no printer; a person with administer on a printer allows it from the
 # tab (operator grant for this instance on that printer).
 permissions:
@@ -98,6 +102,10 @@ options:
     type: string
     default: warn
     summary: What a failed check does. warn shows it on the tab and in the log, pause also pauses the print (needs the permission given on the tab), off checks nothing.
+  - key: material_check
+    type: bool
+    default: "true"
+    summary: Also check at a print start whether the material can damage the sheet, such as PETG or flexible filament on the smooth sheet. What happens then is set by action. Needs the permission given on the tab. Switch it off if you always use glue.
   - key: region
     type: string
     default: "0,0,100,100"
