@@ -6,7 +6,7 @@ Bed Guard checks the print bed with your camera when a print starts. When the
 print sheet is missing or something is still lying on it, it warns you on the
 printer's page or pauses the print.
 
-**Status:** early (0.1.4, not released). Thresholds are tested with synthetic
+**Status:** early (0.1.5, not released). Thresholds are tested with synthetic
 pictures and a few real ones from one CORE One. Bed Guard is an extra check and no guarantee: do not rely on it
 to start prints unattended.
 
@@ -30,6 +30,11 @@ Prusa Research a.s.
    away"), and the bed is cut into 12 × 8 cells. The best match counts, so a
    head that crosses one frame does not fail the check. It also **names the
    sheet** that is on the bed, and says so when two sheets look alike.
+   On a CORE One with the Buddy3D camera in its own mount and the bed at Z 40,
+   only what lies on the **sheet** counts, not the gantry above it or the waste
+   box in front of it. For that, the print along the rear edge of the sheet has
+   to be readable in the reference; otherwise the whole `region` is compared.
+   The tab outlines what counts. `region` still applies on top.
 4. On a CORE One with the Buddy3D camera in its own mount it also looks for the
    **purge line** of an earlier print, at its fixed place along the front edge
    of the sheet, whatever `region` says. The cells are too coarse for it.
@@ -121,7 +126,7 @@ make release   # release/bedguard/ and release/bedguard-<version>.tar.gz
 Install from a release folder:
 
 ```sh
-prusa-connect module add github.com/gilbert-1705/pcl-bedguard@0.1.4 -from release/bedguard -approve
+prusa-connect module add github.com/gilbert-1705/pcl-bedguard@0.1.5 -from release/bedguard -approve
 ```
 
 ## License

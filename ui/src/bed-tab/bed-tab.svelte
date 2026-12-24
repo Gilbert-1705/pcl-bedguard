@@ -275,6 +275,14 @@
     return out;
   });
 
+  /** Cuts the marked cells to the sheet, so nothing beside it looks like a finding. */
+  const onSheetOnly = $derived.by(() => {
+    // One polygon through both parts, back and forth over the same line between them.
+    const points = (status?.sheet ?? []).flatMap((area) => [...area, ...area.slice(0, 1)]);
+
+    return points.length === 0 ? '' : `clip-path:polygon(${points.map(([x, y]) => `${x}% ${y}%`).join(',')})`;
+  });
+
   const outcomeClass = (c: Check): string =>
     c.outcome === 'pass'
       ? 'text-success-text'
@@ -303,6 +311,39 @@
         stroke-linecap="round"
         vector-effect="non-scaling-stroke"
       />
+    </svg>
+  {/if}
+{/snippet}
+
+{#snippet sheetFrame()}
+  {#if status?.sheet}
+    <!-- The part of the sheet inside region: the inner svg cuts off the rest. -->
+    <svg
+      class="pointer-events-none absolute inset-0 h-full w-full text-primary"
+      viewBox="0 0 100 100"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      data-part="sheet-frame"
+    >
+      <svg
+        x={status.region.x}
+        y={status.region.y}
+        width={status.region.w}
+        height={status.region.h}
+        viewBox={`${status.region.x} ${status.region.y} ${status.region.w} ${status.region.h}`}
+        preserveAspectRatio="none"
+      >
+        {#each status.sheet as area, i (i)}
+          <polygon
+            points={area.map((p) => p.join()).join(' ')}
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-dasharray="6 4"
+            vector-effect="non-scaling-stroke"
+          />
+        {/each}
+      </svg>
     </svg>
   {/if}
 {/snippet}
@@ -340,10 +381,14 @@
                   src={referencePictureUrl(deviceId, r.id)}
                   alt={t('tab.referenceAlt', { name: r.name || t('tab.unnamed') })}
                 />
-                <div
-                  class="absolute border-2 border-dashed border-primary"
-                  style={`left:${status.region.x}%;top:${status.region.y}%;width:${status.region.w}%;height:${status.region.h}%`}
-                ></div>
+                {#if status.on_sheet?.includes(r.id)}
+                  {@render sheetFrame()}
+                {:else}
+                  <div
+                    class="absolute border-2 border-dashed border-primary"
+                    style={`left:${status.region.x}%;top:${status.region.y}%;width:${status.region.w}%;height:${status.region.h}%`}
+                  ></div>
+                {/if}
               </div>
               <span class="font-medium break-words">{r.name || t('tab.unnamed')}</span>
               {#if r.type}
@@ -515,12 +560,17 @@
         {#if check.result}
           <div class="relative w-full max-w-xl">
             <img class="block w-full rounded-sm" src={pictureUrl(deviceId, 'last', stamp)} alt={t('tab.lastAlt')} />
-            {#each boxes as b, i (i)}
-              <div
-                class="absolute bg-destructive/40 outline outline-1 outline-destructive"
-                style={`left:${b.left}%;top:${b.top}%;width:${b.width}%;height:${b.height}%`}
-              ></div>
-            {/each}
+            <div class="absolute inset-0" style={check.result.on_sheet ? onSheetOnly : ''} data-part="cells">
+              {#each boxes as b, i (i)}
+                <div
+                  class="absolute bg-destructive/40 outline outline-1 outline-destructive"
+                  style={`left:${b.left}%;top:${b.top}%;width:${b.width}%;height:${b.height}%`}
+                ></div>
+              {/each}
+            </div>
+            {#if check.result.on_sheet}
+              {@render sheetFrame()}
+            {/if}
             {@render line(check.purge)}
           </div>
           {#if check.outcome === 'fail'}

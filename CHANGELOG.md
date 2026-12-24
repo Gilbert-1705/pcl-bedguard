@@ -8,6 +8,11 @@ All notable changes to this extension. The format follows
 
 ### Fixed
 
+- 0.1.5: only the sheet counts, no longer the gantry above it or the waste box in
+  front of it, whose contents change with every print: CORE One with the Buddy3D
+  camera in its own mount, bed at Z 40, and a reference on which the print along
+  the rear edge can be read. Any other reference is compared as before. The tab
+  outlines what is compared. References stay valid.
 - 0.1.2: the comparison looks at colour. Up to 0.1.1 it compared brightness only
   and did not see a part as bright as the sheet, such as orange on gold.
 

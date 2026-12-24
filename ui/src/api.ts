@@ -18,6 +18,8 @@ export interface Result {
   cells: boolean[];
   grid_w: number;
   grid_h: number;
+  /** Only the sheet was compared, not the whole region. */
+  on_sheet?: boolean;
   pass: boolean;
 }
 
@@ -83,6 +85,10 @@ export interface Status {
   watched: boolean;
   action: 'off' | 'warn' | 'pause';
   region: Region;
+  /** Outline of the sheet, in percent of the picture; absent when nothing is compared only there. */
+  sheet?: [number, number][][];
+  /** Ids of the references that are compared only on the sheet. */
+  on_sheet?: string[];
   tolerance: number;
   references: Reference[];
   last?: Check;

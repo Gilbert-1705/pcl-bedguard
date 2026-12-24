@@ -47,6 +47,9 @@ type compareOptions struct {
 	Region        rect
 	CellThreshold float64 // mean difference, in brightness steps 0..255, that makes a cell differ
 	Tolerance     float64 // percent of the cells that may differ
+	// Sheet limits the comparison to the sheet (sheet.go); nil compares the
+	// whole region.
+	Sheet *sheetMask
 }
 
 // Result is what one comparison found.
@@ -63,6 +66,8 @@ type Result struct {
 	// steps: the mean of the worst scoreCells cells. It tells sheets apart
 	// that all pass.
 	Score float64 `json:"score"`
+	// OnSheet is true when only the sheet was compared, not the whole region.
+	OnSheet bool `json:"on_sheet,omitempty"`
 	// Pass is true when Changed is within the tolerance.
 	Pass bool `json:"pass"`
 }
@@ -176,7 +181,7 @@ func compare(reference, current *thumb, opts compareOptions) (Result, error) {
 		return Result{}, errSizeChange
 	}
 
-	res := Result{Cells: make([]bool, gridW*gridH), GridW: gridW, GridH: gridH}
+	res := Result{Cells: make([]bool, gridW*gridH), GridW: gridW, GridH: gridH, OnSheet: opts.Sheet != nil}
 	changed := 0
 	means := make([]float64, 0, gridW*gridH)
 	gain := min(max(reference.mean/current.mean, 1/maxGain), maxGain)
@@ -192,6 +197,12 @@ func compare(reference, current *thumb, opts compareOptions) (Result, error) {
 
 			for y := gy * cellH; y < (gy+1)*cellH; y++ {
 				for x := gx * cellW; x < (gx+1)*cellW; x++ {
+					// Beside the sheet everything counts as alike, so a cell that
+					// shows only a corner of it does not become more sensitive.
+					if opts.Sheet != nil && !opts.Sheet[y*thumbW+x] {
+						continue
+					}
+
 					sum += difference(reference.px[y*thumbW+x], current.px[y*thumbW+x], gains)
 				}
 			}

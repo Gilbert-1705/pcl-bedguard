@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "bedguard",
-    "version": "0.1.4",
+    "version": "0.1.5",
     "description": "The routes of the Bed Guard module. Every path is relative to the mount the host assigns. The host takes view_resource on the module's instance before a GET and operate_resource before any other method. A person sees a printer's pictures and checks only when they may observe it, and takes, removes or tests its reference only when they may operate it."
   },
   "paths": {
@@ -10,7 +10,7 @@
       "get": {
         "operationId": "read-status",
         "summary": "The setup and the last check of a printer",
-        "description": "Whether a camera is set, whether it looks at this printer, the action of a failed check, the compared region and the tolerance, the stored references (id, sheet name, bed height, time), the last check with the sheet it recognised, whether the module itself may pause this printer (can_pause) and a setup problem such as a missing ffmpeg.",
+        "description": "Whether a camera is set, whether it looks at this printer, the action of a failed check, the compared region, the outline of the sheet and the references compared only on it, the tolerance, the stored references (id, sheet name, bed height, time), the last check with the sheet it recognised, whether the module itself may pause this printer (can_pause) and a setup problem such as a missing ffmpeg.",
         "parameters": [
           {
             "name": "device",

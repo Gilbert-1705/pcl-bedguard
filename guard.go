@@ -357,7 +357,7 @@ func (g *guard) check(ctx context.Context, device, trigger, file string) Check {
 		return c
 	}
 
-	found, err := g.bestMatch(device, refs, frames, g.settings.compareOptions())
+	found, err := g.bestMatch(device, refs, frames, c.Z, g.settings.compareOptions())
 	if err != nil {
 		c.Outcome, c.Message = outcomeError, "no frame could be compared: "+err.Error()
 

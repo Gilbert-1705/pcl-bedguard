@@ -31,6 +31,11 @@ type status struct {
 	Action string `json:"action"`
 	// Region is the part of the picture that is compared, in percent.
 	Region rect `json:"region"`
+	// Sheet outlines the sheet in the picture, in percent; empty when region
+	// hardly shows it. OnSheet are the ids of the references that are compared
+	// only there (sheet.go).
+	Sheet   [][]sheetPoint `json:"sheet,omitempty"`
+	OnSheet []string       `json:"on_sheet,omitempty"`
 	// Tolerance is how much of the bed may differ, in percent.
 	Tolerance int `json:"tolerance"`
 	// References are the stored reference pictures, oldest first.
@@ -294,6 +299,18 @@ func (s *service) statusOf(ctx context.Context, device string) status {
 
 	if st.References == nil {
 		st.References = []reference{}
+	}
+
+	if maskOf(st.Region) != nil {
+		for _, r := range st.References {
+			if r.showsPlace() {
+				st.OnSheet = append(st.OnSheet, r.ID)
+			}
+		}
+
+		if len(st.OnSheet) > 0 {
+			st.Sheet = sheetOutline()
+		}
 	}
 
 	if st.Watched {

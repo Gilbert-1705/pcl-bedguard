@@ -120,6 +120,12 @@ it needs its time, so a newer frame is never accepted unseen.
 - **The print names a sheet, it does not clear the bed.** The type read from the
   sheet (`label.go`) is shown and used for names only. Whether a check passes
   is decided by the comparison with the references alone.
+- **Only the sheet counts** (`sheet.go`), on a CORE One with the bed at Z 40:
+  what lies under the gantry, beside the sheet or on the outermost edge of it is
+  not looked at. The outline was measured on one CORE One. It is used only for a
+  reference whose print could be read at its fixed place, and never when
+  `region` shows next to nothing of the sheet; otherwise the whole region is
+  compared.
 - **Purge line** (`purge.go`): looked for only on a 16:9 picture with the bed at
   Z 40, at a place measured on one CORE One. Tested with one real line (dark
   filament); other colours were painted into real pictures. White filament is

@@ -325,7 +325,7 @@ func (g *guard) lookAt(ctx context.Context, device string) (Look, error) {
 	l.Type = readLabel(frames[0], l.Z)
 
 	if refs, sameHeight := comparableAt(g.references(device), l.Z); sameHeight && len(refs) > 0 {
-		if found, err := g.bestMatch(device, refs, frames, g.settings.compareOptions()); err == nil && found[0].result.Pass {
+		if found, err := g.bestMatch(device, refs, frames, l.Z, g.settings.compareOptions()); err == nil && found[0].result.Pass {
 			l.Known, l.Sheet = true, found[0].ref.Name
 		}
 
@@ -471,8 +471,9 @@ func (m match) better(o match) bool {
 	return m.result.Score < o.result.Score
 }
 
-// bestMatch compares every reference with every frame.
-func (g *guard) bestMatch(device string, refs []reference, frames [][]byte, opts compareOptions) ([]match, error) {
+// bestMatch compares every reference with every frame. z is the bed height the
+// frames were taken at.
+func (g *guard) bestMatch(device string, refs []reference, frames [][]byte, z *float64, opts compareOptions) ([]match, error) {
 	var (
 		current []*thumb
 		data    [][]byte
@@ -490,9 +491,21 @@ func (g *guard) bestMatch(device string, refs []reference, frames [][]byte, opts
 		current, data = append(current, t), append(data, f)
 	}
 
-	var found []match
+	var (
+		found []match
+		sheet *sheetMask
+	)
+
+	if z != nil && atHeight(*z, labelHeight) {
+		sheet = maskOf(opts.Region)
+	}
 
 	for _, r := range refs {
+		opts.Sheet = nil
+		if r.showsPlace() {
+			opts.Sheet = sheet
+		}
+
 		stored, err := g.store.readReference(device, r.ID)
 		if err != nil {
 			lastErr = errors.New("a reference picture cannot be read")
