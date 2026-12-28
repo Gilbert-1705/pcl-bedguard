@@ -6,7 +6,7 @@ Bed Guard checks the print bed with your camera when a print starts. When the
 print sheet is missing or something is still lying on it, it warns you on the
 printer's page or pauses the print.
 
-**Status:** early, first release 0.1.10. Thresholds are tested with synthetic
+**Status:** early, version 0.1.11. Thresholds are tested with synthetic
 pictures and a few real ones from one CORE One. Bed Guard is an extra check and no guarantee: do not rely on it
 to start prints unattended.
 
@@ -114,7 +114,7 @@ Settings → Extensions → Bed Guard → **Options** offers choices for `action
 |---|---|---|
 | `camera_url` | empty | `rtsp://…`, `rtsps://…`, `http://…` or `https://…` on port 554, 8554, 322, 80, 8080 or 443. Empty checks nothing. |
 | `camera_username`, `camera_password` | empty | Camera credentials, if needed. |
-| `printer` | empty | Name or ID of the printer the camera looks at. |
+| `printer` | empty | Name or ID of the printer the camera looks at. An exact ID comes before names; of two printers with the same name none is chosen, and nothing is checked. |
 | `action` | `warn` | `off`, `warn` or `pause`. |
 | `material_check` | `true` | Also check at a print start whether the material can damage the sheet. Needs the permission given on the tab. |
 | `region` | `0,0,100,100` | Bed region in percent of the picture: left, top, width, height. |
@@ -147,7 +147,7 @@ make release   # release/bedguard/ and release/bedguard-<version>.tar.gz
 Install from a release folder:
 
 ```sh
-prusa-connect module add github.com/gilbert-1705/pcl-bedguard@0.1.10 -from release/bedguard -approve
+prusa-connect module add github.com/gilbert-1705/pcl-bedguard@0.1.11 -from release/bedguard -approve
 ```
 
 ## License

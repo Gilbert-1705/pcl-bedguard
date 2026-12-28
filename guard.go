@@ -146,33 +146,50 @@ func (g *guard) bind(ctx context.Context) error {
 		return fmt.Errorf("the printers could not be read: %w", err)
 	}
 
-	want := strings.TrimSpace(g.settings.Printer)
+	device, err := choosePrinter(strings.TrimSpace(g.settings.Printer), page.Items)
+	if err != nil {
+		return err
+	}
 
-	var found []deviceapi.Device
+	g.mu.Lock()
+	g.device = device
+	g.mu.Unlock()
 
-	for _, d := range page.Items {
-		if d.Retired {
-			continue
+	return nil
+}
+
+// choosePrinter answers the ID of the printer the setting printer names. An
+// exact ID comes before every name: a name is free to choose, so a printer
+// called like the ID of another one must not hide it. Of two printers with the
+// same name it takes none.
+func choosePrinter(want string, devices []deviceapi.Device) (string, error) {
+	var found []string
+
+	for _, d := range devices {
+		if want != "" && d.ID == want {
+			if d.Retired {
+				return "", fmt.Errorf("the printer with the ID %q is retired", want)
+			}
+
+			return d.ID, nil
 		}
 
-		if want == "" || d.ID == want || strings.EqualFold(d.Name, want) {
-			found = append(found, d)
+		if !d.Retired && (want == "" || strings.EqualFold(strings.TrimSpace(d.Name), want)) {
+			found = append(found, d.ID)
 		}
 	}
 
 	switch {
 	case len(found) == 1:
-		g.mu.Lock()
-		g.device = found[0].ID
-		g.mu.Unlock()
-
-		return nil
-	case want != "":
-		return fmt.Errorf("no printer is called %q", want)
+		return found[0], nil
+	case want == "" && len(found) == 0:
+		return "", errors.New("there is no printer yet")
+	case want == "":
+		return "", fmt.Errorf("there are %d printers; set the printer the camera looks at in the setting printer", len(found))
 	case len(found) == 0:
-		return errors.New("there is no printer yet")
+		return "", fmt.Errorf("no printer has the name or ID %q", want)
 	default:
-		return fmt.Errorf("there are %d printers; set the printer the camera looks at in the setting printer", len(found))
+		return "", fmt.Errorf("%d printers are called %q; set the ID of the printer in the setting printer", len(found), want)
 	}
 }
 

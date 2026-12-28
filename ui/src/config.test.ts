@@ -78,6 +78,15 @@ test('the stored printer is found by name or id', () => {
   assert.equal(printerOf('Printer 1', [...printers, { id: 'c', name: 'Printer 1' }]), undefined);
 });
 
+test('an exact id comes before a printer named like it', () => {
+  const other = { id: 'c', name: 'b' };
+
+  for (const list of [[...printers, other], [other, ...printers]]) {
+    assert.equal(printerOf('b', list)?.id, 'b');
+    assert.equal(printerChoices('b', list).chosen, 'b');
+  }
+});
+
 test('a printer that is not there stays chosen', () => {
   assert.equal(printerChoices('', printers).chosen, ONLY);
   assert.equal(printerChoices('Printer 2', printers).chosen, 'b');

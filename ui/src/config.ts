@@ -99,9 +99,11 @@ export const printerOf = (setting: string, printers: readonly Printer[]): Printe
   const wanted = setting.trim();
   if (wanted === '') return printers.length === 1 ? printers[0] : undefined;
 
-  const found = printers.filter(
-    (p) => p.id === wanted || p.name.trim().toLowerCase() === wanted.toLowerCase(),
-  );
+  // An exact ID comes before every name, which anyone may choose freely.
+  const exact = printers.find((p) => p.id === wanted);
+  if (exact) return exact;
+
+  const found = printers.filter((p) => p.name.trim().toLowerCase() === wanted.toLowerCase());
 
   // Two printers of that name: the extension refuses to choose, too.
   return found.length === 1 ? found[0] : undefined;
