@@ -4,6 +4,14 @@ All notable changes to this extension. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.1.11] - 2026-12-28
+
+- An exact printer ID in the setting `printer` now comes before names. Before, a
+  second printer named like that ID stopped the check: no print was checked or
+  paused. The page "Options" follows the same rule.
+- When two printers have the name in the setting, the log says so instead of "no
+  printer is called".
+
 ## [0.1.10] - 2026-12-24
 
 First release.

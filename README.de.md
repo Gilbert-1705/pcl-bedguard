@@ -6,7 +6,7 @@ Bed Guard prüft beim Druckstart mit deiner Kamera das Druckbett. Fehlt das
 Druckblech oder liegt noch etwas darauf, warnt es auf der Seite des Druckers
 oder pausiert den Druck.
 
-**Stand:** früh, erster Release 0.1.10. Die Schwellwerte sind mit
+**Stand:** früh, Version 0.1.11. Die Schwellwerte sind mit
 erzeugten Bildern und wenigen echten von einem CORE One geprüft. Bed Guard ist eine zusätzliche Prüfung und keine
 Garantie: Verlass dich nicht darauf, um Drucke unbeaufsichtigt zu starten.
 
@@ -85,7 +85,7 @@ während der Drucker aufheizt.
      ein Kamera-Konto, das nur den Strom sehen darf. Keine Zugangsdaten in die
      Adresse selbst schreiben.
    - `printer`: Name oder ID des Druckers, auf den die Kamera schaut (bei nur
-     einem Drucker leer lassen).
+     einem Drucker leer lassen). Eine genaue ID gilt vor Namen.
 3. Im Tab **Bed Guard** des Druckers: Blech auflegen, Platte freiräumen.
    Beim CORE One **Bett anfahren und Referenz aufnehmen**
    wählen: Nach der Bestätigung, dass die Platte frei ist, referenziert der
